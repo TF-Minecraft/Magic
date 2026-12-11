@@ -110,8 +110,21 @@ public final class AnimalRiteService {
         }
         // A lead comes off as it goes onto the stone, back to the hand that held it.
         if (animal.isLeashed()) {
+            Entity holder = animal.getLeashHolder();
             animal.setLeashHolder(null);
             WhisperService.give(player, new ItemStack(Material.LEAD));
+            if (!owners.isEmpty()) {
+                Location loc = animal.getLocation();
+                String where = loc.getWorld().getName() + " " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ();
+                String holderDesc = holder != null
+                        ? holder.getType().name() + "(" + holder.getUniqueId() + ")"
+                        : "unknown";
+                Bukkit.getLogger().info("[Magic] Blood rite UNLEASH(ALTAR_BIND): actor=" + player.getName() + "(" + player.getUniqueId() + ")"
+                        + " character=" + character
+                        + " holder=" + holderDesc
+                        + " animal=" + animal.getType().name() + "(" + animal.getUniqueId() + ")"
+                        + " at " + where);
+            }
         }
         if (!animal.teleport(top.clone().add(0, 0.5, 0))) {
             return Bind.TOO_FAR;
@@ -124,6 +137,39 @@ public final class AnimalRiteService {
         BOUND.put(animal.getUniqueId(), new Bound(player.getUniqueId(), character, altar.getId(),
                 expires, owners, stolen, 0, false));
         return Bind.OK;
+    }
+
+    /**
+     * True when this player's current character is in the animal sacrifice stage, has an altar,
+     * is off the daily sacrifice cooldown, has no animal bound yet, and still needs this animal's
+     * species (owned by another account). Cooking calls this via reflection so Blood Magic mages
+     * can untie or re-leash a tied animal needed for their sacrifice.
+     */
+    public static boolean canStealLeashed(Player player, LivingEntity animal) {
+        if (player == null || animal == null || !BloodConfig.isEnabled()) {
+            return false;
+        }
+        String character = AltarService.currentCharacter(player);
+        BloodRecord record = BloodRecords.get(character);
+        if (record == null || record.getStage() != BloodStage.ANIMAL) {
+            return false;
+        }
+        if (BloodAltars.ofCharacter(character) == null) {
+            return false;
+        }
+        if (!AnimalConfig.isSpecies(animal.getType()) || record.hasSpecies(speciesKey(animal))) {
+            return false;
+        }
+        long now = clock.getAsLong();
+        if (record.getLastAnimalAt() > 0 && now - record.getLastAnimalAt() < AnimalConfig.cooldownMillis()) {
+            return false;
+        }
+        if (bindingOf(player.getUniqueId()) != null || isBound(animal.getUniqueId())) {
+            return false;
+        }
+        List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
+        return !owners.isEmpty()
+                && owners.stream().noneMatch(owner -> owner.account().equals(player.getUniqueId()));
     }
 
     static String speciesKey(Entity animal) {

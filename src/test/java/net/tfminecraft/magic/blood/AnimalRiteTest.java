@@ -614,4 +614,70 @@ class AnimalRiteTest {
       assertNotEquals("blood.animal.accepted", said);
     }
   }
+
+  @Test
+  void canStealLeashedMatchesSacrificeEligibilityAndCooldown() {
+    UUID otherOwner = UUID.randomUUID();
+    Cow stolenCow = animal(Cow.class, otherOwner);
+    Cow ownCow = animal(Cow.class, mage.getUniqueId());
+    Cow wildCow = animal(Cow.class, null);
+    Zombie zombie = animal(Zombie.class, otherOwner);
+
+    assertTrue(AnimalRiteService.canStealLeashed(mage, stolenCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, ownCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, wildCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, zombie));
+    assertFalse(AnimalRiteService.canStealLeashed(null, stolenCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, null));
+
+    // Once that species is already sacrificed, it is no longer eligible.
+    record.addSpecies("cow");
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenCow));
+    Pig stolenPig = animal(Pig.class, otherOwner);
+    assertTrue(AnimalRiteService.canStealLeashed(mage, stolenPig));
+
+    // Daily cooldown blocks stealing until 24h have elapsed.
+    record.setLastAnimalAt(now.get());
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenPig));
+    now.addAndGet(AnimalConfig.cooldownMillis());
+    assertTrue(AnimalRiteService.canStealLeashed(mage, stolenPig));
+
+    // Wrong stage or active binding blocks stealing.
+    record.setStage(BloodStage.FINAL);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenPig));
+    record.setStage(BloodStage.ANIMAL);
+    Pig leashedPig = spy(stolenPig);
+    doReturn(true).when(leashedPig).isLeashed();
+    doReturn(mage).when(leashedPig).getLeashHolder();
+    assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, leashedPig));
+    Sheep stolenSheep = animal(Sheep.class, otherOwner);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
+    // Another eligible mage cannot steal an animal already bound on someone else's altar.
+    PlayerMock otherMage = fx.player("otherMage");
+    String otherId = BloodFixture.id("otherMage");
+    fx.record("otherMage", BloodStage.ANIMAL);
+    AltarService.place(otherMage, BloodItems.create(BloodItemKind.ALTAR, otherId), fx.room(20, 10, 0));
+    assertFalse(AnimalRiteService.canStealLeashed(otherMage, leashedPig));
+
+    // Missing record, missing altar, or disabled path all return false.
+    AnimalRiteService.releaseAll();
+    // Wild leashed animal with require_stolen=false hits !owners.isEmpty() == false in bind().
+    Cow wildLeashed = spy(animal(Cow.class, null));
+    doReturn(true).when(wildLeashed).isLeashed();
+    doReturn(mage).when(wildLeashed).getLeashHolder();
+    record.getSpecies().clear();
+    AnimalConfig.load(org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+        new java.io.StringReader("species: [COW]\nrequire_stolen: false\n")), fx.logger);
+    assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, wildLeashed));
+    AnimalRiteService.releaseAll();
+    BloodFixture.loadBundled(fx.logger);
+
+    PlayerMock noRecord = fx.player("stranger");
+    assertFalse(AnimalRiteService.canStealLeashed(noRecord, stolenSheep));
+    BloodAltars.remove(altar);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
+    BloodConfig.setEnabled(false);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
+    BloodConfig.setEnabled(true);
+  }
 }
