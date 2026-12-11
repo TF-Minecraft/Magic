@@ -113,7 +113,7 @@ public final class AnimalRiteService {
             Entity holder = animal.getLeashHolder();
             animal.setLeashHolder(null);
             WhisperService.give(player, new ItemStack(Material.LEAD));
-            if (stolen) {
+            if (!owners.isEmpty()) {
                 java.util.logging.Logger log = Magic.plugin != null ? Magic.plugin.getLogger() : Bukkit.getLogger();
                 Location loc = animal.getLocation();
                 String where = loc.getWorld() != null
