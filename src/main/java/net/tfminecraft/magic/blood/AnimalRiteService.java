@@ -110,8 +110,24 @@ public final class AnimalRiteService {
         }
         // A lead comes off as it goes onto the stone, back to the hand that held it.
         if (animal.isLeashed()) {
+            Entity holder = animal.getLeashHolder();
             animal.setLeashHolder(null);
             WhisperService.give(player, new ItemStack(Material.LEAD));
+            if (stolen) {
+                java.util.logging.Logger log = Magic.plugin != null ? Magic.plugin.getLogger() : Bukkit.getLogger();
+                Location loc = animal.getLocation();
+                String where = loc.getWorld() != null
+                        ? loc.getWorld().getName() + " " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()
+                        : "unknown";
+                String holderDesc = holder != null
+                        ? holder.getType().name() + "(" + holder.getUniqueId() + ")"
+                        : "unknown";
+                log.info("[Magic] Blood rite UNLEASH(ALTAR_BIND): actor=" + player.getName() + "(" + player.getUniqueId() + ")"
+                        + " character=" + character
+                        + " holder=" + holderDesc
+                        + " animal=" + animal.getType().name() + "(" + animal.getUniqueId() + ")"
+                        + " at " + where);
+            }
         }
         if (!animal.teleport(top.clone().add(0, 0.5, 0))) {
             return Bind.TOO_FAR;
