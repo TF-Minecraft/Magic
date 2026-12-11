@@ -646,8 +646,38 @@ class AnimalRiteTest {
     record.setStage(BloodStage.FINAL);
     assertFalse(AnimalRiteService.canStealLeashed(mage, stolenPig));
     record.setStage(BloodStage.ANIMAL);
-    assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, stolenPig));
+    Pig leashedPig = spy(stolenPig);
+    doReturn(true).when(leashedPig).isLeashed();
+    doReturn(mage).when(leashedPig).getLeashHolder();
+    assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, leashedPig));
     Sheep stolenSheep = animal(Sheep.class, otherOwner);
     assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
+    // Another eligible mage cannot steal an animal already bound on someone else's altar.
+    PlayerMock otherMage = fx.player("otherMage");
+    String otherId = BloodFixture.id("otherMage");
+    fx.record("otherMage", BloodStage.ANIMAL);
+    AltarService.place(otherMage, BloodItems.create(BloodItemKind.ALTAR, otherId), fx.room(20, 10, 0));
+    assertFalse(AnimalRiteService.canStealLeashed(otherMage, leashedPig));
+
+    // Missing record, missing altar, or disabled path all return false.
+    AnimalRiteService.releaseAll();
+    // Wild leashed animal with require_stolen=false hits !owners.isEmpty() == false in bind().
+    Cow wildLeashed = spy(animal(Cow.class, null));
+    doReturn(true).when(wildLeashed).isLeashed();
+    doReturn(mage).when(wildLeashed).getLeashHolder();
+    record.getSpecies().clear();
+    AnimalConfig.load(org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+        new java.io.StringReader("species: [COW]\nrequire_stolen: false\n")), fx.logger);
+    assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, wildLeashed));
+    AnimalRiteService.releaseAll();
+    BloodFixture.loadBundled(fx.logger);
+
+    PlayerMock noRecord = fx.player("stranger");
+    assertFalse(AnimalRiteService.canStealLeashed(noRecord, stolenSheep));
+    BloodAltars.remove(altar);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
+    BloodConfig.setEnabled(false);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
+    BloodConfig.setEnabled(true);
   }
 }

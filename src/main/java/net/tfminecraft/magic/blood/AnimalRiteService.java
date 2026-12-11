@@ -114,15 +114,12 @@ public final class AnimalRiteService {
             animal.setLeashHolder(null);
             WhisperService.give(player, new ItemStack(Material.LEAD));
             if (!owners.isEmpty()) {
-                java.util.logging.Logger log = Magic.plugin != null ? Magic.plugin.getLogger() : Bukkit.getLogger();
                 Location loc = animal.getLocation();
-                String where = loc.getWorld() != null
-                        ? loc.getWorld().getName() + " " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()
-                        : "unknown";
+                String where = loc.getWorld().getName() + " " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ();
                 String holderDesc = holder != null
                         ? holder.getType().name() + "(" + holder.getUniqueId() + ")"
                         : "unknown";
-                log.info("[Magic] Blood rite UNLEASH(ALTAR_BIND): actor=" + player.getName() + "(" + player.getUniqueId() + ")"
+                Bukkit.getLogger().info("[Magic] Blood rite UNLEASH(ALTAR_BIND): actor=" + player.getName() + "(" + player.getUniqueId() + ")"
                         + " character=" + character
                         + " holder=" + holderDesc
                         + " animal=" + animal.getType().name() + "(" + animal.getUniqueId() + ")"
@@ -157,8 +154,7 @@ public final class AnimalRiteService {
         if (record == null || record.getStage() != BloodStage.ANIMAL) {
             return false;
         }
-        BloodAltar altar = BloodAltars.ofCharacter(character);
-        if (altar == null || altar.center() == null) {
+        if (BloodAltars.ofCharacter(character) == null) {
             return false;
         }
         if (!AnimalConfig.isSpecies(animal.getType()) || record.hasSpecies(speciesKey(animal))) {
