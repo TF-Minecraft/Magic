@@ -614,4 +614,40 @@ class AnimalRiteTest {
       assertNotEquals("blood.animal.accepted", said);
     }
   }
+
+  @Test
+  void canStealLeashedMatchesSacrificeEligibilityAndCooldown() {
+    UUID otherOwner = UUID.randomUUID();
+    Cow stolenCow = animal(Cow.class, otherOwner);
+    Cow ownCow = animal(Cow.class, mage.getUniqueId());
+    Cow wildCow = animal(Cow.class, null);
+    Zombie zombie = animal(Zombie.class, otherOwner);
+
+    assertTrue(AnimalRiteService.canStealLeashed(mage, stolenCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, ownCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, wildCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, zombie));
+    assertFalse(AnimalRiteService.canStealLeashed(null, stolenCow));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, null));
+
+    // Once that species is already sacrificed, it is no longer eligible.
+    record.addSpecies("cow");
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenCow));
+    Pig stolenPig = animal(Pig.class, otherOwner);
+    assertTrue(AnimalRiteService.canStealLeashed(mage, stolenPig));
+
+    // Daily cooldown blocks stealing until 24h have elapsed.
+    record.setLastAnimalAt(now.get());
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenPig));
+    now.addAndGet(AnimalConfig.cooldownMillis());
+    assertTrue(AnimalRiteService.canStealLeashed(mage, stolenPig));
+
+    // Wrong stage or active binding blocks stealing.
+    record.setStage(BloodStage.FINAL);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenPig));
+    record.setStage(BloodStage.ANIMAL);
+    assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, stolenPig));
+    Sheep stolenSheep = animal(Sheep.class, otherOwner);
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
+  }
 }

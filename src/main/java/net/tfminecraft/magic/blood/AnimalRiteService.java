@@ -126,6 +126,40 @@ public final class AnimalRiteService {
         return Bind.OK;
     }
 
+    /**
+     * True when this player's current character is in the animal sacrifice stage, has an altar,
+     * is off the daily sacrifice cooldown, has no animal bound yet, and still needs this animal's
+     * species (owned by another account). Cooking calls this via reflection so Blood Magic mages
+     * can untie or re-leash a tied animal needed for their sacrifice.
+     */
+    public static boolean canStealLeashed(Player player, LivingEntity animal) {
+        if (player == null || animal == null || !BloodConfig.isEnabled()) {
+            return false;
+        }
+        String character = AltarService.currentCharacter(player);
+        BloodRecord record = BloodRecords.get(character);
+        if (record == null || record.getStage() != BloodStage.ANIMAL) {
+            return false;
+        }
+        BloodAltar altar = BloodAltars.ofCharacter(character);
+        if (altar == null || altar.center() == null) {
+            return false;
+        }
+        if (!AnimalConfig.isSpecies(animal.getType()) || record.hasSpecies(speciesKey(animal))) {
+            return false;
+        }
+        long now = clock.getAsLong();
+        if (record.getLastAnimalAt() > 0 && now - record.getLastAnimalAt() < AnimalConfig.cooldownMillis()) {
+            return false;
+        }
+        if (bindingOf(player.getUniqueId()) != null || isBound(animal.getUniqueId())) {
+            return false;
+        }
+        List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
+        return !owners.isEmpty()
+                && owners.stream().noneMatch(owner -> owner.account().equals(player.getUniqueId()));
+    }
+
     static String speciesKey(Entity animal) {
         return animal.getType().name().toLowerCase(Locale.ROOT);
     }
