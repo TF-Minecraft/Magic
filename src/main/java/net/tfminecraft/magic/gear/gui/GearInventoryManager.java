@@ -18,7 +18,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.gear.ArchetypeDef;
 import net.tfminecraft.magic.gear.ArchetypeRegistry;
 import net.tfminecraft.magic.gear.GearCache;
@@ -39,10 +39,8 @@ import net.tfminecraft.magic.util.ItemRef;
 
 public final class GearInventoryManager implements Listener {
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public void openAssembly(Player player) {
-        Inventory inv = Bukkit.createInventory(new AssemblyHolder(player), 27, "§6Mage Assembly");
+        Inventory inv = Bukkit.createInventory(new AssemblyHolder(player), 27, Texts.menuTitle("menu.title.assembly"));
         ItemStack filler = pane();
         for (int i = 0; i < inv.getSize(); i++) {
             inv.setItem(i, filler);
@@ -64,7 +62,7 @@ public final class GearInventoryManager implements Listener {
             }
             PartDef part = selectedOrFirst(player, categoryId, type);
             if (part == null) {
-                inv.setItem(slot, barrier("No part"));
+                inv.setItem(slot, barrier());
             } else {
                 inv.setItem(slot, partIcon(part, false));
             }
@@ -73,20 +71,18 @@ public final class GearInventoryManager implements Listener {
         player.openInventory(inv);
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public void openTypeSelection(Player player) {
-        Inventory inv = Bukkit.createInventory(new TypeSelectionHolder(player), 9, "§6Select Archetype");
+        Inventory inv = Bukkit.createInventory(new TypeSelectionHolder(player), 9, Texts.menuTitle("menu.title.archetype"));
         int slot = 0;
         for (GearType type : GearType.values()) {
             ArchetypeDef def = ArchetypeRegistry.get(type);
             ItemStack item = archetypeIcon(type, def);
             ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName("§e" + type.getDisplayName());
+            meta.setDisplayName(Texts.line("menu.archetype", "type", type.getDisplayName()));
             List<String> lore = new ArrayList<>();
-            lore.add("§7Click to choose");
+            lore.add(Texts.click("menu.click.choose"));
             if (def != null && def.isMelee()) {
-                lore.add("§8Melee weapon");
+                lore.add(Texts.line("menu.melee"));
             }
             meta.setLore(lore);
             item.setItemMeta(meta);
@@ -96,14 +92,12 @@ public final class GearInventoryManager implements Listener {
         }
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta meta = back.getItemMeta();
-        meta.setDisplayName("§eBack");
+        meta.setDisplayName(Texts.back());
         back.setItemMeta(meta);
         inv.setItem(8, back);
         player.openInventory(inv);
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public void openPartSelection(Player player, String categoryId) {
         GearType type = TypeSelectionManager.get(player);
         ArchetypeDef archetype = ArchetypeRegistry.get(type);
@@ -115,9 +109,10 @@ public final class GearInventoryManager implements Listener {
         List<PartDef> options = PartRegistry.matching(categoryId, type);
         int size = Math.max(9, Math.min(54, ((options.size() + 8) / 9) * 9));
         Inventory inv = Bukkit.createInventory(
-                new PartSelectionHolder(categoryId, player), size, "§6Select " + partTypeName(categoryId));
+                new PartSelectionHolder(categoryId, player), size,
+                Texts.menuTitle("menu.title.part", "part", partTypeName(categoryId)));
         if (options.isEmpty()) {
-            inv.setItem(size / 2, barrier("No part"));
+            inv.setItem(size / 2, barrier());
         } else {
             for (PartDef part : options) {
                 inv.addItem(partIcon(part, true));
@@ -125,7 +120,7 @@ public final class GearInventoryManager implements Listener {
         }
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta meta = back.getItemMeta();
-        meta.setDisplayName("§eBack");
+        meta.setDisplayName(Texts.back());
         back.setItemMeta(meta);
         inv.setItem(size - 1, back);
         player.openInventory(inv);
@@ -171,8 +166,6 @@ public final class GearInventoryManager implements Listener {
         }
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     @EventHandler
     public void onClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) {
@@ -220,22 +213,13 @@ public final class GearInventoryManager implements Listener {
             if (clicked == null || !clicked.hasItemMeta()) {
                 return;
             }
-            String name = clicked.getItemMeta().getDisplayName();
-            if ("§eBack".equals(name)) {
-                openAssembly(player);
-                clickSound(player);
-                return;
+            GearType[] types = GearType.values();
+            if (event.getSlot() < types.length) {
+                TypeSelectionManager.set(player, types[event.getSlot()]);
+                SelectedPartsManager.clear(player);
             }
-            String clean = name.replace("§e", "").trim();
-            for (GearType type : GearType.values()) {
-                if (type.getDisplayName().equalsIgnoreCase(clean)) {
-                    TypeSelectionManager.set(player, type);
-                    SelectedPartsManager.clear(player);
-                    openAssembly(player);
-                    clickSound(player);
-                    return;
-                }
-            }
+            openAssembly(player);
+            clickSound(player);
             return;
         }
         if (menu instanceof PartSelectionHolder holder) {
@@ -245,7 +229,7 @@ public final class GearInventoryManager implements Listener {
             if (clicked == null || !clicked.hasItemMeta()) {
                 return;
             }
-            if ("§eBack".equals(clicked.getItemMeta().getDisplayName())) {
+            if (event.getSlot() == event.getInventory().getSize() - 1) {
                 openAssembly(player);
                 clickSound(player);
                 return;
@@ -269,29 +253,29 @@ public final class GearInventoryManager implements Listener {
         if (token.isEmpty()) return;
         org.bukkit.Location station = OpenStationManager.get(player);
         if (station == null || !isStationPresent(station)) {
-            player.sendMessage(Messages.get("gear.station.gone"));
+            Texts.error(player, "gear.station.gone");
             return;
         }
         if (GearStationStore.isOccupied(station)) {
-            player.sendMessage(Messages.get("gear.station.occupied"));
+            Texts.refusedInMenu(player, "gear.station.occupied");
             return;
         }
         GearType type = TypeSelectionManager.get(player);
         Collection<PartDef> parts = collectParts(player, type);
         ItemStack preview = GearItemBuilder.preview(type, parts);
         if (preview.getType() == Material.BARRIER) {
-            player.sendMessage(Messages.get("gear.craft.invalid"));
+            Texts.error(player, "gear.craft.invalid");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
         if (!GearCosts.has(player, parts)) {
-            player.sendMessage(Messages.get("gear.craft.lacking"));
+            Texts.error(player, "gear.craft.lacking");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
         ItemStack prepared = GearItemBuilder.prepare(type, parts);
         if (prepared == null || prepared.getType() == Material.BARRIER) {
-            player.sendMessage(Messages.get("gear.craft.invalid"));
+            Texts.error(player, "gear.craft.invalid");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -304,9 +288,9 @@ public final class GearInventoryManager implements Listener {
         if (GearStationStore.deposit(player, token.orElseThrow(), station, prepared, charged, false, after, before) == null) return;
         OpenStationManager.clear(player);
         player.closeInventory();
-        player.sendMessage(Messages.get("gear.craft.prepared"));
+        Texts.info(player, "gear.craft.prepared");
         if (staffBypass) {
-            player.sendMessage(Messages.get("gear.craft.bypassed"));
+            Texts.staff(player, "gear.craft.bypassed");
         }
         player.playSound(player.getLocation(), Sound.BLOCK_ANVIL_USE, 1f, 1.2f);
     }
@@ -331,8 +315,6 @@ public final class GearInventoryManager implements Listener {
         return SocketLayout.prettyId(categoryId);
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static ItemStack pane() {
         ItemStack item = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
         ItemMeta meta = item.getItemMeta();
@@ -341,12 +323,10 @@ public final class GearInventoryManager implements Listener {
         return item;
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
-    private static ItemStack barrier(String name) {
+    private static ItemStack barrier() {
         ItemStack item = new ItemStack(Material.BARRIER);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName("§c" + name);
+        meta.setDisplayName(Texts.line("menu.no_part"));
         item.setItemMeta(meta);
         return item;
     }
@@ -358,41 +338,38 @@ public final class GearInventoryManager implements Listener {
         return ItemRef.buildOrFallback(def.getIcon(), type.getIcon());
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static ItemStack typeButton(GearType type) {
         ItemStack item = archetypeIcon(type, ArchetypeRegistry.get(type));
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName("§6Archetype: §e" + type.getDisplayName());
-        meta.setLore(List.of("§7Click to change"));
+        meta.setDisplayName(Texts.line("menu.current_archetype", "type", type.getDisplayName()));
+        meta.setLore(List.of(Texts.click("menu.click.change")));
         item.setItemMeta(meta);
 
 
         return item;
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static ItemStack partIcon(PartDef part, boolean picker) {
         ItemStack item = ItemRef.buildOrFallback(part.getItemPath(), Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(part.getName());
         List<String> lore = new ArrayList<>(part.getLore());
         if (!part.getSockets().isEmpty()) {
-            lore.add("§8Sockets");
+            lore.add(Texts.line("menu.sockets"));
             for (var entry : part.getSockets().entrySet()) {
-                lore.add("§7- " + SocketLayout.label(entry.getKey()) + " §fx" + entry.getValue());
+                lore.add(Texts.line("menu.part_socket",
+                        "socket", SocketLayout.label(entry.getKey()), "count", entry.getValue()));
             }
         }
         if (part.hasCost()) {
             CostFormatter.appendInput(lore, part.getCost());
         }
         if (picker) {
-            lore.add("§eClick to select");
+            lore.add(Texts.click("menu.click.select"));
             meta.getPersistentDataContainer().set(
                     GearKeys.partPick(), PersistentDataType.STRING, part.getId());
         } else {
-            lore.add("§7Click to change");
+            lore.add(Texts.click("menu.click.change"));
         }
         meta.setLore(lore);
         item.setItemMeta(meta);

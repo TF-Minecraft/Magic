@@ -15,6 +15,7 @@ import org.junit.jupiter.api.*;
 import org.mockbukkit.mockbukkit.*;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class MeditationSessionTest {
   ServerMock server;
   PlayerMock player;
@@ -170,9 +171,9 @@ class MeditationSessionTest {
   }
 
   boolean heard(String text) {
-    String message;
-    while ((message = player.nextMessage()) != null) {
-      if (org.bukkit.ChatColor.stripColor(message).contains(text)) return true;
+    net.tfminecraft.tlibs.feedback.Message message;
+    while ((message = Said.nextMessage(player)) != null) {
+      if (message.plain().contains(text)) return true;
     }
     return false;
   }
@@ -215,7 +216,7 @@ class MeditationSessionTest {
     when(post.getOriginBlockLocation()).thenReturn(Optional.empty());
     when(post.getLoc()).thenReturn(null);
     assertTrue(session.onOrbHit(player, orb, resonance, null));
-    assertNotNull(player.nextMessage());
+    assertNotNull(Said.next(player));
     session.end();
   }
 
@@ -305,10 +306,10 @@ class MeditationSessionTest {
     session.onOrbHit(player, surge, resonance, null);
     assertTrue(session.livingOrbs().stream().noneMatch(MeditationOrb::isFlow));
     session.tick(player, resonance);
-    assertNotNull(player.nextMessage());
+    assertNotNull(Said.next(player));
     Thread.sleep(1100);
     session.tick(player, resonance);
-    assertNotNull(player.nextMessage());
+    assertNotNull(Said.next(player));
     session.end();
   }
 
@@ -484,8 +485,8 @@ class MeditationSessionTest {
       var surge = session.livingOrbs().stream().filter(o -> !o.isFlow()).findFirst().orElseThrow();
       session.onOrbHit(player, surge, resonance, null);
       session.onOrbHit(player, session.livingOrbs().getFirst(), resonance, null);
-      assertNotNull(player.nextMessage());
-      assertNull(player.nextMessage());
+      assertNotNull(Said.next(player));
+      assertNull(Said.next(player));
       for (int i = 0; i < 6; i++) session.tick(player, resonance);
       assertFalse(session.livingOrbs().isEmpty());
       assertTrue(session.livingOrbs().stream().noneMatch(MeditationOrb::isFlow));

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class TickAndMessagesTest {
   @TempDir Path temp;
   ServerMock server;
@@ -153,10 +154,10 @@ class TickAndMessagesTest {
     var command = new ResonanceCommand();
     CommandSender sender = mock(CommandSender.class);
     assertTrue(command.onCommand(sender, null, "resonance", new String[0]));
-    verify(sender).sendMessage(Messages.get("open.no_permission"));
+    assertEquals("open.no_permission", Said.next(sender));
     when(sender.hasPermission("magic.use")).thenReturn(true);
     assertTrue(command.onCommand(sender, null, "resonance", new String[0]));
-    verify(sender).sendMessage(Messages.get("open.players_only"));
+    assertEquals("open.players_only", Said.next(sender));
     Player player = mock(Player.class);
     when(player.hasPermission("magic.use")).thenReturn(true);
     var gui = mock(ResonanceGuiManager.class);

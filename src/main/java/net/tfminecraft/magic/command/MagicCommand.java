@@ -18,7 +18,7 @@ import org.bukkit.inventory.ItemStack;
 import io.lumine.mythic.lib.skill.trigger.TriggerType;
 import net.tfminecraft.magic.Cache;
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.Artifact;
 import net.tfminecraft.magic.artifact.ArtifactCareStore;
 import net.tfminecraft.magic.artifact.ArtifactIds;
@@ -45,6 +45,7 @@ import net.tfminecraft.magic.profile.MagicProfile;
 import net.tfminecraft.magic.registry.ElementRegistry;
 import net.tfminecraft.magic.session.ResonanceSession;
 import net.tfminecraft.magic.util.MagicNumbers;
+import net.tfminecraft.magic.util.MagicText;
 
 public final class MagicCommand implements CommandExecutor, TabCompleter {
 
@@ -56,13 +57,13 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
             if (hasAdmin(sender)) {
-                sender.sendMessage(Messages.get("admin.usage"));
+                Texts.usage(sender, "admin.usage");
             } else if (WeaponGiveCommand.allowed(sender)) {
-                sender.sendMessage("\u00a7eUsage: /magic weapon give <player> <staff|wand|sword> <element> <aura> <part> [part...]");
+                Texts.usage(sender, "weapon.usage");
             } else if (hasRuneKeybind(sender)) {
-                sender.sendMessage(Messages.get("rune.usage"));
+                Texts.usage(sender, "rune.usage");
             } else {
-                sender.sendMessage(Messages.get("admin.no_permission"));
+                Texts.error(sender, "admin.no_permission");
             }
             return true;
         }
@@ -76,7 +77,7 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
         }
 
         if (!hasAdmin(sender)) {
-            sender.sendMessage(Messages.get("admin.no_permission"));
+            Texts.error(sender, "admin.no_permission");
             return true;
         }
 
@@ -92,13 +93,16 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
 
         if ("reload".equalsIgnoreCase(args[0])) {
             boolean ok = Magic.plugin.reloadAll();
-            sender.sendMessage(ok ? Messages.get("reload.success") : Messages.get("reload.failed"));
+            Texts.staff(sender, ok ? "reload.success" : "reload.failed");
+            if (Texts.hasProblems()) {
+                Texts.staff(sender, "reload.text_problems");
+            }
             return true;
         }
 
         if ("open".equalsIgnoreCase(args[0])) {
             if (!(sender instanceof Player player)) {
-                sender.sendMessage(Messages.get("open.players_only"));
+                Texts.error(sender, "open.players_only");
                 return true;
             }
             Magic.plugin.getResonanceGuiManager().tryOpen(player, true);
@@ -125,67 +129,67 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
             return handleRefresh(sender);
         }
 
-        sender.sendMessage(Messages.get("admin.usage"));
+        Texts.usage(sender, "admin.usage");
         return true;
     }
 
     private static boolean handleRune(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("rune.players_only"));
+            Texts.error(sender, "rune.players_only");
             return true;
         }
         if (!hasRuneKeybind(sender)) {
-            sender.sendMessage(Messages.get("rune.no_permission"));
+            Texts.error(sender, "rune.no_permission");
             return true;
         }
         if (args.length < 3 || !"keybind".equalsIgnoreCase(args[1])) {
-            sender.sendMessage(Messages.get("rune.usage"));
+            Texts.usage(sender, "rune.usage");
             return true;
         }
         TriggerType trigger = resolveRuneKeybind(args[2]);
         if (trigger == null) {
-            sender.sendMessage(Messages.get("rune.unknown_trigger"));
+            Texts.error(sender, "rune.unknown_trigger");
             return true;
         }
         ItemStack held = player.getInventory().getItemInMainHand();
         RuneKeybind.Outcome outcome = RuneKeybind.apply(held, trigger);
-        sender.sendMessage(switch (outcome.result()) {
-            case NOT_RUNE -> Messages.get("rune.not_a_rune");
-            case NO_ABILITIES -> Messages.get("rune.no_abilities");
-            case FAILED -> Messages.get("rune.failed");
+        switch (outcome.result()) {
+            case NOT_RUNE -> Texts.error(sender, "rune.not_a_rune");
+            case NO_ABILITIES -> Texts.error(sender, "rune.no_abilities");
+            case FAILED -> Texts.error(sender, "rune.failed");
             case OK -> {
                 player.getInventory().setItemInMainHand(outcome.item());
-                yield Messages.get("rune.success", "trigger", trigger.name());
+                Texts.success(sender, "rune.success", "trigger", trigger.name());
             }
-        });
+        }
         return true;
     }
 
     private static boolean handleRefresh(CommandSender sender) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("gear.refresh.players_only"));
+            Texts.error(sender, "gear.refresh.players_only");
             return true;
         }
         ItemStack held = player.getInventory().getItemInMainHand();
         if (!GearRefresher.isManaged(held)) {
-            sender.sendMessage(Messages.get("gear.refresh.not_gear"));
+            Texts.error(sender, "gear.refresh.not_gear");
             return true;
         }
         ItemStack rebuilt = GearRefresher.refresh(held, player, true);
         if (rebuilt == null) {
-            sender.sendMessage(Messages.get("gear.refresh.failed"));
+            Texts.error(sender, "gear.refresh.failed");
             return true;
         }
         player.getInventory().setItemInMainHand(rebuilt);
         Magic.plugin.syncSpellModifiers(
                 player, Magic.plugin.getResonanceGuiManager().getSessionManager().get(player));
-        sender.sendMessage(Messages.get("gear.refresh.ok"));
+        Texts.staff(sender, "gear.refresh.ok");
         return true;
     }
 
     private static boolean handleArtifact(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage(Messages.get("artifact.usage"));
+            Texts.usage(sender, "artifact.usage");
             return true;
         }
         if (HeldValuesCommand.ARTIFACT.contains(args[1].toLowerCase(Locale.ROOT))) {
@@ -212,35 +216,35 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
         if ("unmuffle".equalsIgnoreCase(args[1])) {
             return handleArtifactSetMuffle(sender, args, true);
         }
-        sender.sendMessage(Messages.get("artifact.usage"));
+        Texts.usage(sender, "artifact.usage");
         return true;
     }
 
     private static boolean handleFillchest(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("fillchest.players_only"));
+            Texts.error(sender, "fillchest.players_only");
             return true;
         }
         if (args.length != 2) {
-            sender.sendMessage(Messages.get("fillchest.usage"));
+            Texts.usage(sender, "fillchest.usage");
             return true;
         }
         ArtifactFillChestService.Mode mode = ArtifactFillChestService.parseMode(args[1]);
         if (mode == null) {
-            sender.sendMessage(Messages.get("fillchest.unknown"));
+            Texts.error(sender, "fillchest.unknown");
             return true;
         }
         String typeId = mode == ArtifactFillChestService.Mode.TYPE
                 ? args[1].toLowerCase(Locale.ROOT)
                 : null;
         ArtifactFillChestService.arm(player.getUniqueId(), mode, typeId);
-        sender.sendMessage(Messages.get("fillchest.armed"));
+        Texts.staff(sender, "fillchest.armed");
         return true;
     }
 
     private static boolean handleResonance(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage(Messages.get("resonance.admin.usage"));
+            Texts.usage(sender, "resonance.admin.usage");
             return true;
         }
         String action = args[1].toLowerCase(Locale.ROOT);
@@ -248,32 +252,30 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
         if (parsed == null || (parsed == ValueAction.GET && args.length != 3)
                 || (parsed == ValueAction.RESET && args.length > 4)
                 || (parsed.needsAmount() && args.length != 5)) {
-            sender.sendMessage(Messages.get("resonance.admin.usage"));
+            Texts.usage(sender, "resonance.admin.usage");
             return true;
         }
         Player target = Bukkit.getPlayerExact(args[2]);
         if (target == null) {
-            sender.sendMessage(Messages.get("artifact.give.unknown_player", "player", args[2]));
+            Texts.error(sender, "artifact.give.unknown_player", "player", args[2]);
             return true;
         }
         String characterId = Magic.plugin.getResonanceGuiManager().getSessionManager().getLoadedCharacterId(target);
         ResonanceSession session = Magic.plugin.getResonanceGuiManager().getSessionManager().get(target);
         if (session == null || characterId == null) {
-            sender.sendMessage(Messages.get("resonance.admin.no_character", "player", target.getName()));
+            Texts.error(sender, "resonance.admin.no_character", "player", target.getName());
             return true;
         }
         MagicProfile before = MagicProfile.fromSession(characterId, target.getUniqueId(), session);
         if ("get".equals(action)) {
-            sender.sendMessage(Messages.get(
-                    "resonance.admin.get_header",
+            Texts.list(sender, "resonance.admin.get_header",
                     "player", target.getName(),
-                    "character", characterId));
+                    "character", characterId);
             for (ElementDef element : ElementRegistry.getAll()) {
-                sender.sendMessage(Messages.get(
-                        "resonance.admin.get_line",
+                Texts.list(sender, "resonance.admin.get_line",
                         "element", element.getId(),
                         "value", MagicNumbers.format(session.getResonance(element.getId())),
-                        "max", MagicNumbers.format(element.getMaxResonance())));
+                        "max", MagicNumbers.format(element.getMaxResonance()));
             }
             return true;
         }
@@ -283,16 +285,15 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             if (!PlayerValuesCommand.persist(sender, target, session, before)) return true;
-            sender.sendMessage(Messages.get(
-                    "resonance.admin.reset_ok",
+            Texts.staff(sender, "resonance.admin.reset_ok",
                     "player", target.getName(),
-                    "element", elementArg.toLowerCase(Locale.ROOT)));
+                    "element", elementArg.toLowerCase(Locale.ROOT));
             return true;
         }
         String elementArg = args[3];
         Double amount = parseAmount(args[4]);
         if (amount == null) {
-            sender.sendMessage(Messages.get("resonance.admin.invalid_amount"));
+            Texts.error(sender, "resonance.admin.invalid_amount");
             return true;
         }
         if ("set".equals(action)) {
@@ -300,17 +301,16 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             if (!PlayerValuesCommand.persist(sender, target, session, before)) return true;
-            sender.sendMessage(Messages.get(
-                    "resonance.admin.set_ok",
+            Texts.staff(sender, "resonance.admin.set_ok",
                     "player", target.getName(),
                     "element", elementArg.toLowerCase(Locale.ROOT),
-                    "value", MagicNumbers.format(amount)));
+                    "value", MagicNumbers.format(amount));
             return true;
         }
         {
             if ("remove".equals(action)) {
                 if (amount < 0) {
-                    sender.sendMessage(Messages.get("resonance.admin.invalid_amount"));
+                    Texts.error(sender, "resonance.admin.invalid_amount");
                     return true;
                 }
                 amount = -amount;
@@ -319,48 +319,47 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             if (!PlayerValuesCommand.persist(sender, target, session, before)) return true;
-            sender.sendMessage(Messages.get(
-                    "resonance.admin.add_ok",
+            Texts.staff(sender, "resonance.admin.add_ok",
                     "player", target.getName(),
                     "element", elementArg.toLowerCase(Locale.ROOT),
-                    "delta", MagicNumbers.format(amount)));
+                    "delta", MagicNumbers.format(amount));
             return true;
         }
     }
 
     private static boolean handleShrine(CommandSender sender, String[] args) {
         if (args.length < 2 || !"fill".equalsIgnoreCase(args[1])) {
-            sender.sendMessage(Messages.get("shrine.fill.usage"));
+            Texts.usage(sender, "shrine.fill.usage");
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("shrine.fill.players_only"));
+            Texts.error(sender, "shrine.fill.players_only");
             return true;
         }
         if (args.length != 4) {
-            sender.sendMessage(Messages.get("shrine.fill.usage"));
+            Texts.usage(sender, "shrine.fill.usage");
             return true;
         }
         String elementId = args[2].toLowerCase(Locale.ROOT);
         if (!ElementRegistry.contains(elementId)) {
-            sender.sendMessage(Messages.get("shrine.fill.unknown_element"));
+            Texts.error(sender, "shrine.fill.unknown_element");
             return true;
         }
         Double amount = parseAmount(args[3]);
         if (amount == null || amount <= 0) {
-            sender.sendMessage(Messages.get("shrine.fill.invalid_amount"));
+            Texts.error(sender, "shrine.fill.invalid_amount");
             return true;
         }
         ShrineChargeService.AdminStart result = ShrineChargeService.startAdmin(player, elementId, amount);
-        sender.sendMessage(switch (result) {
-            case NO_PEDESTAL -> Messages.get("shrine.fill.no_pedestal");
-            case NO_ARTIFACT -> Messages.get("shrine.fill.no_artifact");
-            case NO_CAP -> Messages.get("shrine.fill.no_cap", "element", elementId);
-            case ALREADY_FULL -> Messages.get("shrine.fill.already_full",
+        switch (result) {
+            case NO_PEDESTAL -> Texts.error(sender, "shrine.fill.no_pedestal");
+            case NO_ARTIFACT -> Texts.error(sender, "shrine.fill.no_artifact");
+            case NO_CAP -> Texts.error(sender, "shrine.fill.no_cap", "element", elementId);
+            case ALREADY_FULL -> Texts.error(sender, "shrine.fill.already_full",
                     "element", elementId, "amount", MagicNumbers.format(amount));
-            case STARTED -> Messages.get("shrine.fill.started",
+            case STARTED -> Texts.staff(sender, "shrine.fill.started",
                     "element", elementId, "amount", MagicNumbers.format(amount));
-        });
+        }
         return true;
     }
 
@@ -372,7 +371,7 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
             boolean add,
             CommandSender sender) {
         if (elementArg == null) {
-            sender.sendMessage(Messages.get("resonance.admin.unknown_element"));
+            Texts.error(sender, "resonance.admin.unknown_element");
             return false;
         }
         if ("all".equalsIgnoreCase(elementArg)) {
@@ -386,7 +385,7 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
         }
         ElementDef element = ElementRegistry.getById(elementArg.toLowerCase(Locale.ROOT));
         if (element == null) {
-            sender.sendMessage(Messages.get("resonance.admin.unknown_element"));
+            Texts.error(sender, "resonance.admin.unknown_element");
             return false;
         }
         double current = session.getResonance(element.getId());
@@ -407,11 +406,11 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
 
     private static boolean handleArtifactCreate(CommandSender sender, String[] args) {
         if (args.length != 2) {
-            sender.sendMessage(Messages.get("artifact.create.usage"));
+            Texts.usage(sender, "artifact.create.usage");
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("artifact.create.players_only"));
+            Texts.error(sender, "artifact.create.players_only");
             return true;
         }
         Magic.plugin.getArtifactCreateGuiManager().open(player);
@@ -420,54 +419,53 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
 
     private static boolean handleArtifactPath(CommandSender sender, String[] args) {
         if (args.length != 3) {
-            sender.sendMessage(Messages.get("artifact.path.usage"));
+            Texts.usage(sender, "artifact.path.usage");
             return true;
         }
         ArtifactPathSpec spec = ArtifactPathParser.parse(args[2]);
         if (spec == null) {
-            sender.sendMessage(Messages.get("artifact.path.invalid"));
+            Texts.error(sender, "artifact.path.invalid");
             return true;
         }
-        sender.sendMessage(Messages.get(
-                "artifact.path.spec",
+        Texts.list(sender, "artifact.path.spec",
                 "primary", dash(spec.getPrimaryId()),
                 "rarity", dash(spec.getRarityId()),
-                "extras", formatExtras(spec.getExtras())));
+                "extras", formatExtras(spec.getExtras()));
         return true;
     }
 
     private static boolean handleArtifactSetFill(CommandSender sender, String[] args) {
         if (args.length != 4) {
-            sender.sendMessage(Messages.get("artifact.setfill.usage"));
+            Texts.usage(sender, "artifact.setfill.usage");
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("artifact.setfill.players_only"));
+            Texts.error(sender, "artifact.setfill.players_only");
             return true;
         }
         ItemStack item = heldArtifactItem(player);
         if (item == null) {
-            sender.sendMessage(Messages.get("artifact.setfill.no_item"));
+            Texts.error(sender, "artifact.setfill.no_item");
             return true;
         }
         UUID id = ArtifactIds.read(item);
         if (id == null) {
-            sender.sendMessage(Messages.get("artifact.setfill.no_id"));
+            Texts.error(sender, "artifact.setfill.no_id");
             return true;
         }
         String elementId = args[2].toLowerCase(Locale.ROOT);
         if (!ElementRegistry.contains(elementId)) {
-            sender.sendMessage(Messages.get("artifact.setfill.unknown_element"));
+            Texts.error(sender, "artifact.setfill.unknown_element");
             return true;
         }
         AuraVessel artifact = AuraVessels.fromItem(item);
         if (artifact == null || artifact.getCap(elementId) <= 0) {
-            sender.sendMessage(Messages.get("artifact.setfill.no_cap", "element", elementId));
+            Texts.error(sender, "artifact.setfill.no_cap", "element", elementId);
             return true;
         }
         Double amount = parseAmount(args[3]);
         if (amount == null) {
-            sender.sendMessage(Messages.get("artifact.setfill.invalid_amount"));
+            Texts.error(sender, "artifact.setfill.invalid_amount");
             return true;
         }
         double fillBefore = artifact.getFill(elementId);
@@ -482,38 +480,29 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
                 AuraLog.n(fillBefore),
                 AuraLog.n(artifact.getFill(elementId)),
                 AuraLog.n(amount));
-        sender.sendMessage(Messages.get(
-                "artifact.setfill.ok",
+        Texts.staff(sender, "artifact.setfill.ok",
                 "element", elementId,
-                "fill", MagicNumbers.format(artifact.getFill(elementId))));
+                "fill", MagicNumbers.format(artifact.getFill(elementId)));
         return true;
     }
 
     private static boolean handleArtifactSetMuffle(CommandSender sender, String[] args, boolean clear) {
         if (clear ? args.length != 2 : args.length != 3) {
-            sender.sendMessage(Messages.get(clear
-                    ? "artifact.unmuffle.usage"
-                    : "artifact.setmuffle.usage"));
+            Texts.usage(sender, clear ? "artifact.unmuffle.usage" : "artifact.setmuffle.usage");
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get(clear
-                    ? "artifact.unmuffle.players_only"
-                    : "artifact.setmuffle.players_only"));
+            Texts.error(sender, clear ? "artifact.unmuffle.players_only" : "artifact.setmuffle.players_only");
             return true;
         }
         ItemStack item = heldArtifactItem(player);
         if (item == null || Artifact.fromItem(item) == null) {
-            sender.sendMessage(Messages.get(clear
-                    ? "artifact.unmuffle.no_item"
-                    : "artifact.setmuffle.no_item"));
+            Texts.error(sender, clear ? "artifact.unmuffle.no_item" : "artifact.setmuffle.no_item");
             return true;
         }
         UUID id = ArtifactIds.read(item);
         if (id == null) {
-            sender.sendMessage(Messages.get(clear
-                    ? "artifact.unmuffle.no_id"
-                    : "artifact.setmuffle.no_id"));
+            Texts.error(sender, clear ? "artifact.unmuffle.no_id" : "artifact.setmuffle.no_id");
             return true;
         }
         double requested;
@@ -522,16 +511,14 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
         } else {
             Double percent = parseAmount(args[2]);
             if (percent == null || percent < 0.0 || percent > 100.0) {
-                sender.sendMessage(Messages.get("artifact.setmuffle.invalid_amount"));
+                Texts.error(sender, "artifact.setmuffle.invalid_amount");
                 return true;
             }
             requested = percent / 100.0;
         }
         double before = ArtifactCareStore.readMuffle(item);
         if (!ArtifactCareStore.setMuffle(item, requested, System.currentTimeMillis())) {
-            sender.sendMessage(Messages.get(clear
-                    ? "artifact.unmuffle.no_item"
-                    : "artifact.setmuffle.no_item"));
+            Texts.error(sender, clear ? "artifact.unmuffle.no_item" : "artifact.setmuffle.no_item");
             return true;
         }
         player.getInventory().setItemInMainHand(item);
@@ -541,9 +528,8 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
                 id.toString(),
                 AuraLog.n(before),
                 AuraLog.n(requested));
-        sender.sendMessage(Messages.get(
-                clear ? "artifact.unmuffle.ok" : "artifact.setmuffle.ok",
-                "muffle", MagicNumbers.format(requested * 100.0)));
+        Texts.staff(sender, clear ? "artifact.unmuffle.ok" : "artifact.setmuffle.ok",
+                "muffle", MagicNumbers.format(requested * 100.0));
         return true;
     }
 
@@ -586,66 +572,65 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
 
     private static boolean handleArtifactGive(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage(Messages.get("artifact.give.usage"));
+            Texts.usage(sender, "artifact.give.usage");
             return true;
         }
         Player target = Bukkit.getPlayerExact(args[2]);
         if (target == null) {
-            sender.sendMessage(Messages.get("artifact.give.unknown_player", "player", args[2]));
+            Texts.error(sender, "artifact.give.unknown_player", "player", args[2]);
             return true;
         }
         String elementArg = args.length >= 4 ? args[3] : "random";
         String rarityArg = args.length >= 5 ? args[4] : "roll";
         ArtifactRoll roll = new ArtifactRoller().roll(elementArg, rarityArg);
         if (roll.isError()) {
-            String key = roll.getErrorKey() != null ? roll.getErrorKey() : "artifact.roll.usage";
-            sender.sendMessage(Messages.get(
-                    key,
-                    "element", roll.getPrimaryId() != null ? roll.getPrimaryId() : "",
-                    "rarity", roll.getRarityId() != null ? roll.getRarityId() : ""));
+            rollError(sender, roll);
             return true;
         }
         ItemStack stack = new ArtifactItemBuilder().build(roll);
         if (stack == null) {
-            sender.sendMessage(Messages.get("artifact.give.failed"));
+            Texts.error(sender, "artifact.give.failed");
             return true;
         }
         giveOrDrop(target, stack);
         describeRoll(sender, roll);
-        sender.sendMessage(Messages.get("artifact.give.ok", "player", target.getName()));
+        Texts.staff(sender, "artifact.give.ok", "player", target.getName());
         return true;
+    }
+
+    private static void rollError(CommandSender sender, ArtifactRoll roll) {
+        if (roll.getErrorKey() == null) {
+            Texts.usage(sender, "artifact.roll.usage");
+            return;
+        }
+        Texts.error(sender, roll.getErrorKey(), "element", roll.getPrimaryId(), "rarity", roll.getRarityId());
     }
 
     private static void describeRoll(CommandSender sender, ArtifactRoll roll) {
         if (roll.isError()) {
-            String key = roll.getErrorKey() != null ? roll.getErrorKey() : "artifact.roll.usage";
-            sender.sendMessage(Messages.get(
-                    key,
-                    "element", roll.getPrimaryId() != null ? roll.getPrimaryId() : "",
-                    "rarity", roll.getRarityId() != null ? roll.getRarityId() : ""));
+            rollError(sender, roll);
             return;
         }
         List<ArtifactAuraSlot> slots = roll.getSlots();
         if (slots.isEmpty()) {
-            sender.sendMessage(Messages.get("artifact.roll.usage"));
+            Texts.usage(sender, "artifact.roll.usage");
             return;
         }
         ArtifactAuraSlot primary = slots.get(0);
         ArtifactRarityDef rarity = ArtifactRarityRegistry.getById(roll.getRarityId());
         String rarityName = rarity != null ? rarity.getName() : roll.getRarityId();
         String rarityColor = rarity != null ? rarity.getColor() : "#aaaaaa";
-        sender.sendMessage(Messages.get(
-                "artifact.roll.header",
-                "color", rarityColor,
-                "rarity", rarityName,
+        Texts.list(sender, "artifact.roll.header",
+                // An older messages.yml puts the colour before the name itself.
+                "color", "",
+                "rarity", Texts.coloured(MagicText.format(rarityColor + rarityName)),
                 "element", primary.getElementId(),
-                "cap", MagicNumbers.format(primary.getCap())));
+                "cap", MagicNumbers.format(primary.getCap()));
         for (int i = 1; i < slots.size(); i++) {
             ArtifactAuraSlot slot = slots.get(i);
-            sender.sendMessage(Messages.get(
-                    "artifact.roll.secondary",
+            Texts.list(sender, "artifact.roll.secondary",
                     "element", slot.getElementId(),
-                    "cap", MagicNumbers.format(slot.getCap())));
+                    "cap", MagicNumbers.format(slot.getCap()));
         }
     }
 

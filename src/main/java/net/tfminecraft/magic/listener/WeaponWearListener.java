@@ -10,7 +10,7 @@ import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.ItemStack;
 
 import net.Indyuce.mmoitems.api.event.item.UntargetedWeaponUseEvent;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.gear.GearProvenance;
 import net.tfminecraft.magic.gear.WeaponWear;
 
@@ -40,8 +40,6 @@ public final class WeaponWearListener implements Listener {
         }
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onWeaponShot(UntargetedWeaponUseEvent event) {
         ItemStack item = event.getWeapon().getItem();
@@ -50,7 +48,7 @@ public final class WeaponWearListener implements Listener {
         }
         event.setCancelled(true);
         Player player = event.getPlayer();
-        player.sendTitle(Messages.get("cast.worn_title"), Messages.get("cast.worn_sub"), 0, 25, 10);
+        Texts.title(player, "cast.worn_title", "cast.worn_sub", 25);
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.7f, 0.6f);
     }
 }

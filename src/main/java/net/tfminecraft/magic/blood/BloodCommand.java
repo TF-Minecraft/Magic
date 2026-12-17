@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.Characters;
 
@@ -61,12 +62,12 @@ public final class BloodCommand {
         }
         Player player = Bukkit.getPlayerExact(args[2]);
         if (player == null) {
-            sender.sendMessage(Messages.get("artifact.give.unknown_player", "player", args[2]));
+            Texts.error(sender, "artifact.give.unknown_player", "player", args[2]);
             return;
         }
         String character = AltarService.currentCharacter(player);
         if (character == null) {
-            sender.sendMessage(Messages.get("resonance.admin.no_character", "player", player.getName()));
+            Texts.error(sender, "resonance.admin.no_character", "player", player.getName());
             return;
         }
         action.run(player, character);
@@ -131,7 +132,7 @@ public final class BloodCommand {
                 try {
                     record.setPool(Math.min(PoolConfig.capacity(), Double.parseDouble(args[3])));
                 } catch (NumberFormatException ex) {
-                    sender.sendMessage(Messages.get("values.invalid_amount"));
+                    Texts.error(sender, "values.invalid_amount");
                     return;
                 }
                 saved(sender, record);
@@ -216,7 +217,7 @@ public final class BloodCommand {
         try {
             amount = Double.parseDouble(raw);
         } catch (NumberFormatException ex) {
-            sender.sendMessage(Messages.get("values.invalid_amount"));
+            Texts.error(sender, "values.invalid_amount");
             return;
         }
         boolean woke = WhisperService.addTo(character, player.getUniqueId().toString(), amount, player);
@@ -346,7 +347,7 @@ public final class BloodCommand {
 
     private static void saved(CommandSender sender, BloodRecord record) {
         if (!BloodRecords.save(record)) {
-            sender.sendMessage(Messages.get("values.save_failed"));
+            Texts.error(sender, "values.save_failed");
         }
     }
 

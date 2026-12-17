@@ -10,7 +10,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Player-facing strings from messages.yml.
+ * Blood magic's texts, and the few lines of messages.yml in magic's own colours: {@code {color:name}} from gui.yml.
+ * They look exactly as written. Every other text goes through {@link Texts}.
  */
 public final class Messages {
 
@@ -104,19 +105,12 @@ public final class Messages {
     }
 
     public static String getRaw(String path) {
-        if (config != null && config.contains(path)) {
-            String live = config.getString(path);
-            if (!live.isBlank()) {
-                return live;
-            }
+        String live = config != null ? config.getString(path) : null;
+        if (live != null && !live.isBlank()) {
+            return live;
         }
-        if (bundled != null && bundled.contains(path)) {
-            String fallback = bundled.getString(path);
-            if (!fallback.isBlank()) {
-                return fallback;
-            }
-        }
-        return path;
+        String shipped = bundled != null ? bundled.getString(path) : null;
+        return shipped != null && !shipped.isBlank() ? shipped : path;
     }
 
     private static String format(String value) {

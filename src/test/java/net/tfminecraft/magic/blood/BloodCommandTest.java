@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+@org.junit.jupiter.api.extension.ExtendWith(net.tfminecraft.magic.Said.class)
 class BloodCommandTest {
   @TempDir Path temp;
 
@@ -35,10 +36,10 @@ class BloodCommandTest {
       run(console, "blood info");
       assertEquals("blood.admin.usage", console.nextMessage());
       run(console, "blood info Ghost");
-      assertEquals("artifact.give.unknown_player", console.nextMessage());
+      assertEquals("artifact.give.unknown_player", net.tfminecraft.magic.Said.next(console));
       fx.server.addPlayer("Bare");
       run(console, "blood info Bare");
-      assertEquals("resonance.admin.no_character", console.nextMessage());
+      assertEquals("resonance.admin.no_character", net.tfminecraft.magic.Said.next(console));
     }
   }
 
@@ -102,7 +103,7 @@ class BloodCommandTest {
       java.nio.file.Path blocker = temp.resolve("blood/characters/" + BloodFixture.id("mage") + ".json");
       java.nio.file.Files.createDirectories(blocker.resolve("inside"));
       run(console, "blood stage Mage animal");
-      assertEquals("values.save_failed", console.nextMessage());
+      assertEquals("values.save_failed", net.tfminecraft.magic.Said.next(console));
     }
   }
 
@@ -184,7 +185,7 @@ class BloodCommandTest {
       run(console, "blood voice Mage");
       assertEquals("blood.admin.no_voices", console.nextMessage());
       run(console, "blood whisper Mage lots");
-      assertEquals("values.invalid_amount", console.nextMessage());
+      assertEquals("values.invalid_amount", net.tfminecraft.magic.Said.next(console));
       run(console, "blood whisper Mage 5");
       assertEquals("blood.admin.whisper_added", console.nextMessage());
       run(console, "blood voice Mage");

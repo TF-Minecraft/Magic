@@ -36,6 +36,7 @@ import net.tfminecraft.magic.manager.MagicTickService;
 import net.tfminecraft.tlibs.character.CharacterStatus;
 import net.tfminecraft.tlibs.character.Characters;
 
+@org.junit.jupiter.api.extension.ExtendWith(net.tfminecraft.magic.Said.class)
 class ArtefactsAndPoolTest {
   @TempDir Path temp;
   BloodFixture fx;
@@ -621,7 +622,7 @@ class ArtefactsAndPoolTest {
     assertTrue(BloodCommand.execute(console, ("blood pool " + name).split(" ")));
     assertEquals("blood.admin.pool", console.nextMessage());
     assertTrue(BloodCommand.execute(console, ("blood pool " + name + " lots").split(" ")));
-    assertEquals("values.invalid_amount", console.nextMessage());
+    assertEquals("values.invalid_amount", net.tfminecraft.magic.Said.next(console));
     record.setStage(BloodStage.ASCENDED);
     assertTrue(BloodCommand.execute(console, ("blood pool " + name + " 250").split(" ")));
     assertEquals(100, record.getPool());

@@ -18,9 +18,8 @@ import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.magic.model.ElementDef;
 import net.tfminecraft.magic.registry.ElementRegistry;
 import net.tfminecraft.magic.util.MagicText;
@@ -354,17 +353,15 @@ public final class GearOrbSession {
                 1.0f, good ? 1.3f : 0.8f);
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private void actionBar(Player player) {
         int remaining = (int) Math.max(0, (tier.windowTicks() - ticks) / 20);
-        String message = Messages.get(
+        Texts.get(
+                MessageType.PROGRESS,
                 "gear.orbs.progress",
                 "hits", String.valueOf(Math.min(goodHits, tier.goodTarget())),
                 "target", String.valueOf(tier.goodTarget()),
                 "rift", String.valueOf(riftDelta),
-                "seconds", String.valueOf(remaining));
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(message));
+                "seconds", String.valueOf(remaining)).send(player);
     }
 
     private static Color resolveBeamColor(String elementId) {

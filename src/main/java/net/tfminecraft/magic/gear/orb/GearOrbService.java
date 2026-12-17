@@ -27,7 +27,7 @@ import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.charge.TierBands;
 import net.tfminecraft.magic.gear.GearItemBuilder;
 import net.tfminecraft.magic.gear.GearProvenance;
@@ -158,7 +158,7 @@ public final class GearOrbService implements Listener {
         GearOrbSession session = new GearOrbSession(
                 station, player.getUniqueId(), snapshot, primaryElement, OrbCache.tier(chargeTier), identity);
         SESSIONS.put(key, session);
-        player.sendMessage(Messages.get("gear.orbs.start", "target", String.valueOf(session.goodTarget())));
+        Texts.info(player, "gear.orbs.start", "target", String.valueOf(session.goodTarget()));
         world.playSound(session.displayPoint(), Sound.BLOCK_BEACON_ACTIVATE, 1.0f, 1.4f);
         return true;
     }
@@ -248,17 +248,16 @@ public final class GearOrbService implements Listener {
             return;
         }
         if (shownBand <= 0) {
-            player.sendMessage(Messages.get("gear.orbs.failed"));
+            Texts.info(player, "gear.orbs.failed");
         } else {
-            player.sendMessage(Messages.get(
-                    "gear.orbs.complete",
+            Texts.info(player, "gear.orbs.complete",
                     "percent", String.valueOf((int) Math.round(session.capturedFraction() * 100)),
-                    "band", TierBands.numeral(shownBand)));
+                    "band", TierBands.numeral(shownBand));
         }
         if (replaced) {
-            player.sendMessage(Messages.get("gear.reattune.done"));
+            Texts.info(player, "gear.reattune.done");
         } else if (reattune) {
-            player.sendMessage(Messages.get("gear.reattune.kept"));
+            Texts.info(player, "gear.reattune.kept");
         }
         WeaponAttunementChat.sendPostChargeSummary(player, weapon);
     }
@@ -293,6 +292,11 @@ public final class GearOrbService implements Listener {
         }
         session.markHit(tickCount);
         session.onHit(player, orb);
+    }
+
+    /** Whether this player is catching orbs now, so the progress line keeps being redrawn above their hotbar. */
+    public static boolean isAttuning(UUID playerId) {
+        return sessionOf(playerId) != null;
     }
 
     private static GearOrbSession sessionOf(UUID playerId) {

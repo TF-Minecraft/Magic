@@ -14,6 +14,7 @@ import net.Indyuce.mmoitems.ItemStats;
 import net.Indyuce.mmoitems.api.item.mmoitem.LiveMMOItem;
 import net.Indyuce.mmoitems.stat.data.GemSocketsData;
 import net.tfminecraft.magic.Magic;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.util.CostFormatter;
 import net.tfminecraft.magic.util.ItemRef;
 
@@ -61,17 +62,17 @@ public final class GearItemBuilder {
 
     private static ItemStack build(GearType type, Collection<PartDef> parts, boolean gui, int band) {
         ArchetypeDef archetype = ArchetypeRegistry.get(type);
-        ItemStack barrier = barrier("Cannot craft");
+        ItemStack barrier = barrier(Texts.line("menu.cannot_craft"));
         if (archetype == null) {
-            return barrier("Unknown archetype");
+            return barrier(Texts.line("menu.unknown_archetype"));
         }
         if (!requiredPresent(archetype, parts)) {
-            return barrier("Missing parts");
+            return barrier(Texts.line("menu.missing_parts"));
         }
         ItemStack base = ItemRef.build(archetype.getTemplate());
         if (base == null || base.getType().isAir()) {
             if (gui) {
-                return barrier("Missing template: " + archetype.getTemplate());
+                return barrier(Texts.line("menu.missing_template", "template", archetype.getTemplate()));
             }
             Magic.plugin.getLogger().warning("[Magic] Missing gear template: " + archetype.getTemplate());
             return barrier;
@@ -196,22 +197,22 @@ public final class GearItemBuilder {
         lore.add("");
         int majority = MajorityTierResolver.resolve(parts);
         if (majority > 0) {
-            lore.add("§eTier " + MajorityTierResolver.toRoman(majority));
+            lore.add(Texts.line("menu.tier", "tier", MajorityTierResolver.toRoman(majority)));
         }
-        lore.add("§6Sockets");
+        lore.add(Texts.line("menu.sockets"));
         lore.addAll(SocketLayout.previewLines(ArchetypeRegistry.get(type), parts));
         CostFormatter.appendInput(lore, GearCosts.total(parts));
         lore.add("");
-        lore.add("§eClick to prepare on the station");
+        lore.add(Texts.click("menu.click.prepare"));
         if (!mmoItemsPresent()) {
-            lore.add("§cMMOItems is not loaded");
+            lore.add(Texts.line("menu.unavailable"));
         }
         meta.setLore(lore);
         String name = GearName.expected(type, parts);
         if (name != null) {
             meta.setDisplayName(name);
         } else if (meta.getDisplayName().isBlank()) {
-            meta.setDisplayName("§6" + type.getDisplayName());
+            meta.setDisplayName(Texts.line("menu.archetype", "type", type.getDisplayName()));
         }
         stack.setItemMeta(meta);
         return stack;
@@ -222,7 +223,7 @@ public final class GearItemBuilder {
     private static ItemStack barrier(String reason) {
         ItemStack item = new ItemStack(Material.BARRIER);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName("§c" + reason);
+        meta.setDisplayName(reason);
         item.setItemMeta(meta);
         return item;
     }

@@ -79,9 +79,9 @@ class GearItemCoverageTest extends GearMmoCoverageSupport {
     try (var refs = mockStatic(ItemRef.class)) {
       refs.when(() -> ItemRef.build("v.STICK")).thenAnswer(i -> new ItemStack(Material.STICK));
       var result = GearItemBuilder.preview(GearType.STAFF, List.of(part("core", 2)));
-      assertEquals("§6Staff", result.getItemMeta().getDisplayName());
-      assertTrue(result.getItemMeta().getLore().contains("§eTier II"));
-      assertTrue(result.getItemMeta().getLore().contains("§cMMOItems is not loaded"));
+      assertEquals(Texts.line("menu.archetype", "type", "Staff"), result.getItemMeta().getDisplayName());
+      assertTrue(result.getItemMeta().getLore().contains(Texts.line("menu.tier", "tier", "II")));
+      assertTrue(result.getItemMeta().getLore().contains(Texts.line("menu.unavailable")));
       MockBukkit.createMockPlugin("MMOItems");
       MockBukkit.createMockPlugin("MythicLib");
       var named = item();
@@ -92,7 +92,7 @@ class GearItemCoverageTest extends GearMmoCoverageSupport {
       result = GearItemBuilder.preview(GearType.STAFF, List.of(part("core", 0)));
       assertEquals("Gear", result.getItemMeta().getDisplayName());
       assertEquals("Existing", result.getItemMeta().getLore().getFirst());
-      assertFalse(result.getItemMeta().getLore().contains("§cMMOItems is not loaded"));
+      assertFalse(result.getItemMeta().getLore().contains(Texts.line("menu.unavailable")));
     }
   }
 

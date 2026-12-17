@@ -18,6 +18,7 @@ import org.bukkit.inventory.*;
 import org.junit.jupiter.api.*;
 import org.mockbukkit.mockbukkit.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class ResonanceCastCoverageTest {
   ServerMock server;
   Magic plugin;
@@ -182,7 +183,7 @@ class ResonanceCastCoverageTest {
   void wornOutWeaponRefusesForFreeAndThrottlesTheChatLine() {
     var event = mock(PlayerCastSkillEvent.class);
     var skill = mock(Skill.class);
-    var p = server.addPlayer();
+    var p = org.mockito.Mockito.spy(server.addPlayer());
     ElementRegistry.register(DomainTest.element("fire"));
     var session = new ResonanceSession();
     session.setResonance("fire", 20);
@@ -206,10 +207,9 @@ class ResonanceCastCoverageTest {
       verify(skill, never()).whenCast(any());
       assertEquals(249, damage(weapon));
       assertEquals(20, session.getResonance("fire"));
-      assertNotNull(p.nextTitle());
-      assertNotNull(p.nextMessage());
-      assertNotNull(p.nextTitle());
-      assertNull(p.nextMessage());
+      org.mockito.Mockito.verify(p, org.mockito.Mockito.times(2)).showTitle(org.mockito.ArgumentMatchers.any(net.kyori.adventure.title.Title.class));
+      assertNotNull(Said.next(p));
+      assertNull(Said.next(p));
     }
   }
 

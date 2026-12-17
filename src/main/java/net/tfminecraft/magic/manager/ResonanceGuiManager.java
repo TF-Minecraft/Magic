@@ -14,7 +14,7 @@ import org.bukkit.inventory.Inventory;
 
 import net.tfminecraft.tlibs.character.Characters;
 import net.tfminecraft.magic.GuiCache;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.gui.ResonanceGuiBuilder;
 import net.tfminecraft.magic.gui.ResonanceGuiHolder;
 import net.tfminecraft.magic.session.ResonanceSession;
@@ -33,7 +33,7 @@ public final class ResonanceGuiManager implements Listener {
         if (!bypassCharacterCheck
                 && Characters.available()
                 && sessionManager.get(player) == null) {
-            player.sendMessage(Messages.get("open.no_character"));
+            Texts.refused(player, "open.no_character");
             return false;
         }
         open(player);
@@ -102,7 +102,7 @@ public final class ResonanceGuiManager implements Listener {
     }
 
     private static void notifyCastModeChanged(Player player, String modeId) {
-        player.sendMessage(Messages.get("cast_mode.switched", "mode", castModeChatLabel(modeId)));
+        Texts.success(player, "cast_mode.switched", "mode", castModeChatLabel(modeId));
         boolean flow = GuiCache.castModeRight.getId().equalsIgnoreCase(modeId);
         player.playSound(
                 player.getLocation(),

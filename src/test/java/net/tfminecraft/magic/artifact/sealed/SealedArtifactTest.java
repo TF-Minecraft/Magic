@@ -1,5 +1,6 @@
 package net.tfminecraft.magic.artifact.sealed;
 
+import net.tfminecraft.magic.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class SealedArtifactTest {
   @TempDir Path temp;
   ServerMock server;
@@ -332,7 +334,7 @@ class SealedArtifactTest {
       assertEquals(List.of(rolled), built);
       assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
       assertTrue(player.getInventory().contains(Material.BLAZE_ROD, 1));
-      assertEquals("artifact.sealed.opened", player.nextMessage());
+      assertEquals("artifact.sealed.opened", Said.next(player));
       player.assertSoundHeard("entity.experience_orb.pickup");
       assertEquals(
           List.of(
@@ -391,18 +393,18 @@ class SealedArtifactTest {
               });
       assertFalse(service.open(player, EquipmentSlot.HAND, seal));
       assertTrue(builder.isEmpty());
-      assertEquals("artifact.sealed.failed", player.nextMessage());
+      assertEquals("artifact.sealed.failed", Said.next(player));
 
       when(roller.roll(anyString(), anyString())).thenReturn(ArtifactRoll.ok("cerrith", "common", List.of()));
       assertFalse(new SealedArtifactService(fixed(0.0), roller, roll -> null).open(player, EquipmentSlot.HAND, seal));
-      assertEquals("artifact.sealed.failed", player.nextMessage());
+      assertEquals("artifact.sealed.failed", Said.next(player));
 
       // The real builder needs MMOItems, which tests do not load, so it fails safely too.
       new ElementsLoader().loadFolder(Path.of("src/main/resources/elements").toFile());
       Cache.artifactAuraCap = 150;
       assertTrue(ArtifactConfigLoader.loadFolder(Path.of("src/main/resources/artifacts").toFile()));
       assertFalse(new SealedArtifactService().open(player, EquipmentSlot.HAND, seal));
-      assertEquals("artifact.sealed.failed", player.nextMessage());
+      assertEquals("artifact.sealed.failed", Said.next(player));
     }
     assertEquals(1, player.getInventory().getItemInMainHand().getAmount());
     assertEquals(Material.ECHO_SHARD, player.getInventory().getItemInMainHand().getType());

@@ -23,6 +23,7 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.magic.GuiCache;
 import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.ArtifactWear;
 import net.tfminecraft.magic.attunement.AttunementCaptureService;
 import net.tfminecraft.magic.attunement.AuraLog;
@@ -143,7 +144,7 @@ public final class MeditationSession {
             surgeLockUntilMs = System.currentTimeMillis() + MeditationCache.surgeLockSeconds * 1000L;
             retintAllSurge();
             if (startedLock) {
-                player.sendMessage(MagicText.format("{color:corruption}§oYou lose focus, anger grips you"));
+                player.sendMessage(Messages.get("meditation.focus_lost")); // style-ok: magic's own colours
             }
         }
         despawnOrb(orb);
@@ -181,7 +182,7 @@ public final class MeditationSession {
         }
         boolean nowLocked = locked();
         if (surgeLockActive && !nowLocked) {
-            player.sendMessage(MagicText.format("{color:mode_flow}§oYou regain focus"));
+            player.sendMessage(Messages.get("meditation.focus_regained")); // style-ok: magic's own colours
         }
         surgeLockActive = nowLocked;
         if (phase == Phase.RUNNING) {
@@ -590,8 +591,8 @@ public final class MeditationSession {
         MeditationCircle.persist(furniture);
         attunedByArtifact.put(artifactId, yield.sessionCap(artifactId));
         AuraLog.append("crumbled player=%s artifact=%s", player.getName(), artifactId);
-        String name = outcome.name().isBlank() ? "An artifact" : outcome.name();
-        player.sendMessage(Messages.get("meditation.crumbled", "artifact", name));
+        String name = outcome.name().isBlank() ? Texts.word("meditation.unnamed_artifact") : outcome.name();
+        Texts.info(player, "meditation.crumbled", "artifact", name);
         Location loc = PedestalFx.artifactPoint(furniture);
         if (loc != null) {
             loc.getWorld().playSound(loc, Sound.BLOCK_GLASS_BREAK, 1.0f, 0.6f);
