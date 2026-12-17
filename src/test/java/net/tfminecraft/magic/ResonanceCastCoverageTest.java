@@ -102,6 +102,8 @@ class ResonanceCastCoverageTest {
       hand.when(() -> GearHand.held(p)).thenReturn(weapon);
       listener.onPlayerCastSkill(event);
       verify(event).setCancelled(true);
+      listener.onPlayerCastSkill(event);
+      Said.keys(p, "cast.refuse_chat_foreign");
       ElementRegistry.register(DomainTest.element("fire"));
       Cache.refuseChatMillis = 0;
       var requirement = WeaponRequirement.fromItem(weapon);
@@ -111,7 +113,8 @@ class ResonanceCastCoverageTest {
       requirement.mergeAmounts(Map.of("fire", 20.));
       requirement.persist(weapon);
       listener.onPlayerCastSkill(event);
-      verify(event, times(3)).setCancelled(true);
+      verify(event, times(4)).setCancelled(true);
+      Said.keys(p, "cast.refuse_chat_weapon", "cast.refuse_chat_spell");
       when(plugin.getResonanceGuiManager().getSessionManager().get(p)).thenReturn(null);
       listener.onPlayerCastSkill(event);
       Cache.refuseChatMillis = 0;
