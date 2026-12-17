@@ -400,18 +400,15 @@ class SacrificeServiceTest {
     targeting
         .when(() -> SacrificeTargeting.find(other, "fire"))
         .thenReturn(SacrificeTargeting.Result.ok(furniture, "main", victim, score));
-    var observed = spy(victim);
     var victimId = victim.getUniqueId();
     var entered = new java.util.concurrent.atomic.AtomicBoolean();
-    doAnswer(
-            call -> {
-              if (entered.compareAndSet(false, true)) SacrificeRiteService.clearAll();
-              return null;
-            })
-        .when(observed)
-        .sendMessage("sacrifice.subside");
-    try (var bukkit = mockStatic(org.bukkit.Bukkit.class, CALLS_REAL_METHODS)) {
-      bukkit.when(() -> org.bukkit.Bukkit.getPlayer(victimId)).thenReturn(observed);
+    try (var texts = mockStatic(Texts.class, CALLS_REAL_METHODS)) {
+      texts.when(() -> Texts.info(victim, "sacrifice.subside"))
+          .thenAnswer(call -> {
+            call.callRealMethod();
+            if (entered.compareAndSet(false, true)) SacrificeRiteService.clearAll();
+            return null;
+          });
       for (int operation = 0; operation < 3; operation++) {
         when(furniture.isCarried()).thenReturn(false);
         entered.set(false);
@@ -428,6 +425,7 @@ class SacrificeServiceTest {
           when(furniture.isCarried()).thenReturn(true);
           tick();
         }
+        assertTrue(entered.get());
         assertFalse(SacrificeRiteService.hasSessions());
       }
     }
