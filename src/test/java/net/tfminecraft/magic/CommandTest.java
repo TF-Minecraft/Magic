@@ -104,6 +104,11 @@ class CommandTest {
     expect("reload.failed", "reload");
     when(Magic.plugin.reloadAll()).thenReturn(true);
     expect("reload.success", "reload");
+    try (var texts = mockStatic(Texts.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+      texts.when(Texts::hasProblems).thenReturn(true);
+      run(player, "reload");
+      Said.keys(player, "reload.success", "reload.text_problems");
+    }
     run(player, "open");
     verify(Magic.plugin.getResonanceGuiManager()).tryOpen(player, true);
     var console = mock(CommandSender.class);

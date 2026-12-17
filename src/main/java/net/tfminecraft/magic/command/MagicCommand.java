@@ -19,6 +19,7 @@ import io.lumine.mythic.lib.skill.trigger.TriggerType;
 import net.tfminecraft.magic.Cache;
 import net.tfminecraft.magic.Magic;
 import net.tfminecraft.magic.Texts;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.magic.artifact.Artifact;
 import net.tfminecraft.magic.artifact.ArtifactCareStore;
 import net.tfminecraft.magic.artifact.ArtifactIds;
@@ -153,15 +154,16 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
         }
         ItemStack held = player.getInventory().getItemInMainHand();
         RuneKeybind.Outcome outcome = RuneKeybind.apply(held, trigger);
-        switch (outcome.result()) {
-            case NOT_RUNE -> Texts.error(sender, "rune.not_a_rune");
-            case NO_ABILITIES -> Texts.error(sender, "rune.no_abilities");
-            case FAILED -> Texts.error(sender, "rune.failed");
+        var feedback = switch (outcome.result()) {
+            case NOT_RUNE -> Texts.get(MessageType.ERROR, "rune.not_a_rune");
+            case NO_ABILITIES -> Texts.get(MessageType.ERROR, "rune.no_abilities");
+            case FAILED -> Texts.get(MessageType.ERROR, "rune.failed");
             case OK -> {
                 player.getInventory().setItemInMainHand(outcome.item());
-                Texts.success(sender, "rune.success", "trigger", trigger.name());
+                yield Texts.get(MessageType.SUCCESS, "rune.success", "trigger", trigger.name());
             }
-        }
+        };
+        feedback.send(sender);
         return true;
     }
 
@@ -351,15 +353,16 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         ShrineChargeService.AdminStart result = ShrineChargeService.startAdmin(player, elementId, amount);
-        switch (result) {
-            case NO_PEDESTAL -> Texts.error(sender, "shrine.fill.no_pedestal");
-            case NO_ARTIFACT -> Texts.error(sender, "shrine.fill.no_artifact");
-            case NO_CAP -> Texts.error(sender, "shrine.fill.no_cap", "element", elementId);
-            case ALREADY_FULL -> Texts.error(sender, "shrine.fill.already_full",
+        var feedback = switch (result) {
+            case NO_PEDESTAL -> Texts.get(MessageType.ERROR, "shrine.fill.no_pedestal");
+            case NO_ARTIFACT -> Texts.get(MessageType.ERROR, "shrine.fill.no_artifact");
+            case NO_CAP -> Texts.get(MessageType.ERROR, "shrine.fill.no_cap", "element", elementId);
+            case ALREADY_FULL -> Texts.get(MessageType.ERROR, "shrine.fill.already_full",
                     "element", elementId, "amount", MagicNumbers.format(amount));
-            case STARTED -> Texts.staff(sender, "shrine.fill.started",
+            case STARTED -> Texts.get(MessageType.STAFF, "shrine.fill.started",
                     "element", elementId, "amount", MagicNumbers.format(amount));
-        }
+        };
+        feedback.send(sender);
         return true;
     }
 

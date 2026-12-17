@@ -103,6 +103,7 @@ class ResonanceCastCoverageTest {
       listener.onPlayerCastSkill(event);
       verify(event).setCancelled(true);
       ElementRegistry.register(DomainTest.element("fire"));
+      Cache.refuseChatMillis = 0;
       var requirement = WeaponRequirement.fromItem(weapon);
       requirement.mergeAmounts(Map.of("fire", 5.));
       requirement.persist(weapon);

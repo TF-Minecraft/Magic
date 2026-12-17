@@ -144,7 +144,7 @@ public final class MeditationSession {
             surgeLockUntilMs = System.currentTimeMillis() + MeditationCache.surgeLockSeconds * 1000L;
             retintAllSurge();
             if (startedLock) {
-                player.sendMessage(Messages.get("meditation.focus_lost")); // style-ok: magic's own colours
+                player.sendMessage(Messages.get("meditation.focus_lost"));
             }
         }
         despawnOrb(orb);
@@ -182,7 +182,7 @@ public final class MeditationSession {
         }
         boolean nowLocked = locked();
         if (surgeLockActive && !nowLocked) {
-            player.sendMessage(Messages.get("meditation.focus_regained")); // style-ok: magic's own colours
+            player.sendMessage(Messages.get("meditation.focus_regained"));
         }
         surgeLockActive = nowLocked;
         if (phase == Phase.RUNNING) {
