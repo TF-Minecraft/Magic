@@ -92,12 +92,12 @@ cast:
   # Damaged: a config revision left the weapon holding runes it can no longer seat.
   broken_title: "*Damaged*"
   broken_sub: "<italic>This weapon will not answer"
-  broken_chat: { text: "This weapon is damaged. Right-click an empty station to reclaim its runes.", sound: none }
+  broken_chat: "<error>This weapon is damaged. Right-click an empty station to reclaim its runes.</error>"
 
   # Worn out: the weapon is on its last point of durability. Nothing is spent until it is repaired.
   worn_title: "*Worn out*"
   worn_sub: "<italic>This weapon needs repair"
-  worn_chat: { text: "This weapon is worn out. Repair it with a Magical Repair Kit before casting again.", sound: none }
+  worn_chat: "<error>This weapon is worn out. Repair it with a Magical Repair Kit before casting again.</error>"
 
 resonance:
   admin:

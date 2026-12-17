@@ -172,7 +172,7 @@ public final class ResonanceCastListener implements Listener {
         Texts.title(player, "cast.broken_title", "cast.broken_sub", 25);
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.7f, 0.6f);
         if (claimChat(player, weapon, elementId)) {
-            Texts.error(player, "cast.broken_chat");
+            Texts.info(player, "cast.broken_chat");
         }
     }
 
@@ -181,7 +181,7 @@ public final class ResonanceCastListener implements Listener {
         Texts.title(player, "cast.worn_title", "cast.worn_sub", 25);
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.7f, 0.6f);
         if (claimChat(player, weapon, elementId)) {
-            Texts.error(player, "cast.worn_chat");
+            Texts.info(player, "cast.worn_chat");
         }
     }
 
