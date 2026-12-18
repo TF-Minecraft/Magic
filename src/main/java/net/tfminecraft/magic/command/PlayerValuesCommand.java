@@ -10,7 +10,7 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.magic.Cache;
 import net.tfminecraft.magic.GuiCache;
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.profile.MagicProfile;
 import net.tfminecraft.magic.registry.ElementRegistry;
 import net.tfminecraft.magic.session.ResonanceSession;
@@ -32,19 +32,19 @@ final class PlayerValuesCommand {
         if (action == null || (!numeric && !List.of(ValueAction.GET, ValueAction.RESET, ValueAction.SET).contains(action))
                 || (root.equals("player") && action == ValueAction.SET)
                 || args.length != (action.needsAmount() ? 4 : 3)) {
-            sender.sendMessage(Messages.get("values.player_usage"));
+            Texts.usage(sender, "values.player_usage");
             return true;
         }
         Player target = Bukkit.getPlayerExact(args[2]);
         if (target == null) {
-            sender.sendMessage(Messages.get("artifact.give.unknown_player", "player", args[2]));
+            Texts.error(sender, "artifact.give.unknown_player", "player", args[2]);
             return true;
         }
         var sessions = Magic.plugin.getResonanceGuiManager().getSessionManager();
         ResonanceSession session = sessions.get(target);
         String character = sessions.getLoadedCharacterId(target);
         if (session == null || character == null) {
-            sender.sendMessage(Messages.get("resonance.admin.no_character", "player", target.getName()));
+            Texts.error(sender, "resonance.admin.no_character", "player", target.getName());
             return true;
         }
         if (action != ValueAction.GET) {
@@ -52,7 +52,7 @@ final class PlayerValuesCommand {
             if (numeric) {
                 Double amount = action.needsAmount() ? ValueAction.amount(args[3]) : Double.valueOf(0.0);
                 if (amount == null || (action == ValueAction.REMOVE && amount < 0)) {
-                    sender.sendMessage(Messages.get("values.invalid_amount"));
+                    Texts.error(sender, "values.invalid_amount");
                     return true;
                 }
                 session.setEquilibrium(action.apply(session.getEquilibrium(), amount, Cache.defaultEquilibrium));
@@ -60,7 +60,7 @@ final class PlayerValuesCommand {
             } else if (mode) {
                 String value = action == ValueAction.RESET ? Cache.defaultCastMode : args[3];
                 if (!castModes().contains(value.toLowerCase(Locale.ROOT))) {
-                    sender.sendMessage(Messages.get("values.invalid_mode"));
+                    Texts.error(sender, "values.invalid_mode");
                     return true;
                 }
                 session.setCastModeId(value);
@@ -75,16 +75,16 @@ final class PlayerValuesCommand {
             }
             if (!persist(sender, target, session, before)) return true;
         }
-        sender.sendMessage(Messages.get("values.player", "player", target.getName(), "character", character,
-                "equilibrium", MagicNumbers.format(session.getEquilibrium()), "mode", session.getCastModeId()));
+        Texts.list(sender, "values.player", "player", target.getName(), "character", character,
+                "equilibrium", MagicNumbers.format(session.getEquilibrium()), "mode", session.getCastModeId());
         if (root.equals("player")) {
             var focus = RPCharacters.getFocusService();
-            sender.sendMessage(Messages.get("values.focus", "value", focus == null ? "unavailable"
-                    : focus.getPoints(target) + "/" + focus.getMax()));
+            Texts.list(sender, "values.focus", "value", focus == null ? Texts.word("values.focus_unavailable")
+                    : focus.getPoints(target) + "/" + focus.getMax());
             for (String element : ElementRegistry.getAllIds()) {
-                sender.sendMessage(Messages.get("resonance.admin.get_line", "element", element,
+                Texts.list(sender, "resonance.admin.get_line", "element", element,
                         "value", MagicNumbers.format(session.getResonance(element)),
-                        "max", MagicNumbers.format(ElementRegistry.getById(element).getMaxResonance())));
+                        "max", MagicNumbers.format(ElementRegistry.getById(element).getMaxResonance()));
             }
         }
         return true;
@@ -94,7 +94,7 @@ final class PlayerValuesCommand {
         var profiles = Magic.plugin.getProfileService();
         if (profiles == null || !profiles.savePlayerChecked(target)) {
             before.applyTo(session);
-            sender.sendMessage(Messages.get("values.save_failed"));
+            Texts.error(sender, "values.save_failed");
             return false;
         }
         Magic.plugin.syncSpellModifiers(target, session);

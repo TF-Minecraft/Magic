@@ -23,7 +23,7 @@ import org.bukkit.inventory.ItemStack;
 import dev.lone.itemsadder.api.Events.FurnitureBreakEvent;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.charge.ChargeIds;
 import net.tfminecraft.magic.gear.gui.GearInventoryManager;
 import net.tfminecraft.magic.gear.orb.GearOrbService;
@@ -163,7 +163,7 @@ public final class GearStationListener implements Listener {
                 GearChargeService.tryApply(player, location, hand);
                 return;
             }
-            player.sendMessage(Messages.get("gear.station.occupied"));
+            Texts.refused(player, "gear.station.occupied");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -183,7 +183,7 @@ public final class GearStationListener implements Listener {
             return;
         }
         if (GearProvenance.isGear(hand)) {
-            player.sendMessage(Messages.get("gear.station.not_craftable"));
+            Texts.error(player, "gear.station.not_craftable");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -206,7 +206,7 @@ public final class GearStationListener implements Listener {
         if (after[slot] == null || !java.util.Arrays.equals(net.tfminecraft.magic.gear.ownership.GearItems.bytes(hand), net.tfminecraft.magic.gear.ownership.GearItems.bytes(after[slot]))) return;
         if (after[slot].getAmount() <= 1) after[slot] = null; else after[slot].setAmount(after[slot].getAmount() - 1);
         if (GearStationStore.deposit(player, token.orElseThrow(), location, placed, Map.of(), true, after, before) == null) return;
-        player.sendMessage(Messages.get("gear.station.rested"));
+        Texts.info(player, "gear.station.rested");
         player.playSound(location, Sound.BLOCK_ANVIL_USE, 1f, 1.2f);
     }
 
@@ -219,7 +219,7 @@ public final class GearStationListener implements Listener {
         List<ItemStack> runes = GearBrokenMarker.buildOrphanItems(weapon);
         int held = GearBrokenMarker.orphans(weapon).size();
         if (held == 0) {
-            player.sendMessage(Messages.get("gear.reclaim.none"));
+            Texts.info(player, "gear.reclaim.none");
         }
 
         ItemStack restored = weapon.clone();
@@ -246,13 +246,13 @@ public final class GearStationListener implements Listener {
         player.updateInventory();
 
         if (held > 0) {
-            player.sendMessage(Messages.get("gear.reclaim.done", "count", String.valueOf(held)));
+            Texts.info(player, "gear.reclaim.done", "count", String.valueOf(held));
             player.playSound(location, Sound.BLOCK_GRINDSTONE_USE, 1f, 1.1f);
         }
         if (missing.isEmpty()) {
-            player.sendMessage(Messages.get("gear.reclaim.repaired"));
+            Texts.info(player, "gear.reclaim.repaired");
         } else {
-            player.sendMessage(Messages.get("gear.reclaim.still_broken", "missing", String.join(", ", missing)));
+            Texts.error(player, "gear.reclaim.still_broken", "missing", String.join(", ", missing));
             player.playSound(location, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
         }
     }
@@ -263,12 +263,12 @@ public final class GearStationListener implements Listener {
             return;
         }
         if (occupancy != null && !GearStationStore.isAttuned(occupancy.getItem()) && !occupancy.isRested()) {
-            player.sendMessage(Messages.get("gear.eject.unattuned"));
+            Texts.error(player, "gear.eject.unattuned");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
         if (occupancy != null && occupancy.isReattune()) {
-            player.sendMessage(Messages.get("gear.reattune.locked"));
+            Texts.error(player, "gear.reattune.locked");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -289,12 +289,12 @@ public final class GearStationListener implements Listener {
      */
     private void returnRested(Player player, Location location, GearStationStore.Occupancy occupancy) {
         if (!net.tfminecraft.magic.gear.ownership.GearEffects.authorize(player, location, occupancy)) {
-            player.sendMessage(Messages.get("gear.abort.not_yours")); return;
+            Texts.error(player, "gear.abort.not_yours"); return;
         }
         if (!net.tfminecraft.magic.gear.ownership.GearEffects.abortReturn(player, location, occupancy, Map.of())) return;
         recentAborts.values().removeIf(at -> System.currentTimeMillis() - at >= ABORT_BREAK_GUARD_MILLIS);
         recentAborts.put(GearStationStore.key(location), System.currentTimeMillis());
-        player.sendMessage(Messages.get("gear.abort.returned"));
+        Texts.info(player, "gear.abort.returned");
         player.playSound(location, Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
     }
 
@@ -305,20 +305,20 @@ public final class GearStationListener implements Listener {
      */
     private void returnReattune(Player player, Location location, GearStationStore.Occupancy occupancy) {
         if (occupancy.isOrbSessionActive() || GearOrbService.isActive(location)) {
-            player.sendMessage(Messages.get("gear.orbs.busy")); return;
+            Texts.refused(player, "gear.orbs.busy"); return;
         }
         if (!net.tfminecraft.magic.gear.ownership.GearEffects.authorize(player, location, occupancy)) {
-            player.sendMessage(Messages.get("gear.reattune.not_yours")); return;
+            Texts.error(player, "gear.reattune.not_yours"); return;
         }
         if (!net.tfminecraft.magic.gear.ownership.GearEffects.abortReturn(player, location, occupancy, occupancy.getCharged())) {
-            player.sendMessage(Messages.get("gear.reattune.held"));
+            Texts.error(player, "gear.reattune.held");
             Magic.plugin.getLogger().warning("[Magic] Gear station at " + GearStationStore.key(location)
                     + " could not return a re-attunement and its fee. Check the gear station data for staff review.");
             return;
         }
         recentAborts.values().removeIf(at -> System.currentTimeMillis() - at >= ABORT_BREAK_GUARD_MILLIS);
         recentAborts.put(GearStationStore.key(location), System.currentTimeMillis());
-        player.sendMessage(Messages.get("gear.reattune.returned"));
+        Texts.info(player, "gear.reattune.returned");
         player.playSound(location, Sound.ENTITY_ITEM_PICKUP, 1f, 1f);
     }
 
@@ -362,13 +362,13 @@ public final class GearStationListener implements Listener {
             return;
         }
         if (!net.tfminecraft.magic.gear.ownership.GearEffects.authorize(player, location, occupancy)) {
-            player.sendMessage(Messages.get("gear.abort.not_yours")); return;
+            Texts.error(player, "gear.abort.not_yours"); return;
         }
         Map<String, Integer> charged = occupancy.getCharged();
         if (!net.tfminecraft.magic.gear.ownership.GearEffects.abortReturn(player, location, occupancy, charged)) return;
         recentAborts.values().removeIf(at -> System.currentTimeMillis() - at >= ABORT_BREAK_GUARD_MILLIS);
         recentAborts.put(GearStationStore.key(location), System.currentTimeMillis());
-        player.sendMessage(Messages.get("gear.abort.done"));
+        Texts.info(player, "gear.abort.done");
         player.playSound(location, Sound.BLOCK_ANVIL_LAND, 0.6f, 1.4f);
     }
 }

@@ -18,6 +18,7 @@ import org.bukkit.inventory.*;
 import org.junit.jupiter.api.*;
 import org.mockbukkit.mockbukkit.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class ResonanceCastCoverageTest {
   ServerMock server;
   Magic plugin;
@@ -101,7 +102,10 @@ class ResonanceCastCoverageTest {
       hand.when(() -> GearHand.held(p)).thenReturn(weapon);
       listener.onPlayerCastSkill(event);
       verify(event).setCancelled(true);
+      listener.onPlayerCastSkill(event);
+      Said.keys(p, "cast.refuse_chat_foreign");
       ElementRegistry.register(DomainTest.element("fire"));
+      Cache.refuseChatMillis = 0;
       var requirement = WeaponRequirement.fromItem(weapon);
       requirement.mergeAmounts(Map.of("fire", 5.));
       requirement.persist(weapon);
@@ -109,7 +113,8 @@ class ResonanceCastCoverageTest {
       requirement.mergeAmounts(Map.of("fire", 20.));
       requirement.persist(weapon);
       listener.onPlayerCastSkill(event);
-      verify(event, times(3)).setCancelled(true);
+      verify(event, times(4)).setCancelled(true);
+      Said.keys(p, "cast.refuse_chat_weapon", "cast.refuse_chat_spell");
       when(plugin.getResonanceGuiManager().getSessionManager().get(p)).thenReturn(null);
       listener.onPlayerCastSkill(event);
       Cache.refuseChatMillis = 0;
@@ -182,7 +187,7 @@ class ResonanceCastCoverageTest {
   void wornOutWeaponRefusesForFreeAndThrottlesTheChatLine() {
     var event = mock(PlayerCastSkillEvent.class);
     var skill = mock(Skill.class);
-    var p = server.addPlayer();
+    var p = org.mockito.Mockito.spy(server.addPlayer());
     ElementRegistry.register(DomainTest.element("fire"));
     var session = new ResonanceSession();
     session.setResonance("fire", 20);
@@ -206,10 +211,9 @@ class ResonanceCastCoverageTest {
       verify(skill, never()).whenCast(any());
       assertEquals(249, damage(weapon));
       assertEquals(20, session.getResonance("fire"));
-      assertNotNull(p.nextTitle());
-      assertNotNull(p.nextMessage());
-      assertNotNull(p.nextTitle());
-      assertNull(p.nextMessage());
+      org.mockito.Mockito.verify(p, org.mockito.Mockito.times(2)).showTitle(org.mockito.ArgumentMatchers.any(net.kyori.adventure.title.Title.class));
+      assertNotNull(Said.next(p));
+      assertNull(Said.next(p));
     }
   }
 

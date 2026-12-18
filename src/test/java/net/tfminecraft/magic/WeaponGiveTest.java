@@ -15,6 +15,7 @@ import org.junit.jupiter.api.*;
 import org.mockbukkit.mockbukkit.*;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class WeaponGiveTest {
     ServerMock server;
     PlayerMock target;
@@ -41,10 +42,10 @@ class WeaponGiveTest {
         ArchetypeRegistry.clear(); PartRegistry.clear(); ElementRegistry.clear(); TierBands.clear();
         Magic.plugin = null; MockBukkit.unmock();
     }
-    void run(String... args) { assertTrue(command.onCommand(sender, null, "magic", args)); }
+    void run(String... args) { while (Said.nextMessage(sender) != null) {} assertTrue(command.onCommand(sender, null, "magic", args)); }
     void reject(int index, String value, String message) {
         clearInvocations(sender); String[] args=valid.clone(); args[index]=value; run(args);
-        verify(sender).sendMessage(contains(message)); assertEquals(-1, target.getInventory().first(Material.STICK));
+        assertTrue(Said.nextMessage(sender).plain().contains(message)); assertEquals(-1, target.getInventory().first(Material.STICK));
     }
     @Test void validatesBeforeGivingAndPermissionDoesNotRequireAdmin() throws Exception {
         var ctor=WeaponGiveCommand.class.getDeclaredConstructor(); ctor.setAccessible(true); ctor.newInstance();
@@ -62,7 +63,7 @@ class WeaponGiveTest {
         run("weapon","give","Mage","staff","fire","10","core","core");
         PartRegistry.register(part("extra","handle",false,GearType.STAFF)); reject(6,"extra","categories");
         for(int i=0;i<36;i++) target.getInventory().setItem(i,new ItemStack(Material.STONE));
-        clearInvocations(sender); run(valid); verify(sender).sendMessage(contains("empty inventory")); target.getInventory().clear(); target.getInventory().setItem(0,new ItemStack(Material.AIR));
+        clearInvocations(sender); run(valid); assertTrue(Said.nextMessage(sender).plain().contains("empty inventory")); target.getInventory().clear(); target.getInventory().setItem(0,new ItemStack(Material.AIR));
         ItemStack airSlot=mock(ItemStack.class); when(airSlot.getType()).thenReturn(Material.AIR);
         try(var bukkit=mockStatic(org.bukkit.Bukkit.class); var builder=mockStatic(GearItemBuilder.class)) {
             var airTarget=mock(org.bukkit.entity.Player.class); var inventory=mock(org.bukkit.inventory.PlayerInventory.class);
@@ -82,12 +83,12 @@ class WeaponGiveTest {
             ItemStack given=target.getInventory().getItem(target.getInventory().first(Material.STICK));
             assertEquals(10,WeaponRequirement.fromItem(given).aura().getFill("fire"));
             assertEquals(Map.of(),GearProvenance.readInputs(given)); assertTrue(GearProvenance.socketsLocked(given));
-            verify(sender).sendMessage(contains("Gave completed Staff"));
+            assertTrue(Said.nextMessage(sender).plain().contains("Gave completed Staff"));
         }
     }
     List<String> tab(String... args) { return command.onTabComplete(sender,null,"magic",args); }
     @Test void completionRespectsPermissionAndPrefixes() {
-        run(); verify(sender).sendMessage(contains("Usage: /magic weapon give"));
+        run(); assertTrue(Said.nextMessage(sender).plain().contains("Usage: /magic weapon give"));
         assertTrue(tab("weapon").isEmpty());
         assertEquals(List.of("weapon"),tab("we"));
         assertEquals(List.of("give"),tab("weapon","g"));

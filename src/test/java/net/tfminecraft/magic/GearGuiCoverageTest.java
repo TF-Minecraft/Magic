@@ -158,7 +158,7 @@ class GearGuiCoverageTest extends GearCoverageSupport {
             .anyMatch(
                 i ->
                     i.getItemMeta().hasLore()
-                        && i.getItemMeta().getLore().contains("§8Melee weapon")));
+                        && i.getItemMeta().getLore().contains(Texts.line("menu.melee"))));
   }
 
   @Test

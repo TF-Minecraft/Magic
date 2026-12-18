@@ -25,6 +25,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 import org.mockito.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class MeditationServiceTest {
   ServerMock server;
   PlayerMock player;
@@ -125,14 +126,14 @@ class MeditationServiceTest {
     tick();
     verify(session).playComplete(player);
     verify(session).beginWindDown();
-    assertEquals("meditation.complete", player.nextMessage());
+    assertEquals("meditation.complete", Said.next(player));
     when(session.isStalledFinished()).thenReturn(false);
     player.leaveVehicle();
     tick();
     verify(session, times(2)).beginWindDown();
     verify(session).end();
     verify(profiles).savePlayer(player);
-    assertEquals("meditation.stop", player.nextMessage());
+    assertEquals("meditation.stop", Said.next(player));
     assertFalse(MeditationService.locksFurniture(post));
   }
 
@@ -172,20 +173,20 @@ class MeditationServiceTest {
     when(circle.getTotalPower()).thenReturn(0d);
     tick();
     tick();
-    assertEquals("meditation.no_artifacts", player.nextMessage());
-    assertNull(player.nextMessage());
+    assertEquals("meditation.no_artifacts", Said.next(player));
+    assertNull(Said.next(player));
     player.leaveVehicle();
     tick();
     sit();
     tick();
-    assertEquals("meditation.no_artifacts", player.nextMessage());
+    assertEquals("meditation.no_artifacts", Said.next(player));
     player.leaveVehicle();
     tick();
     sit();
     when(circle.getTotalPower()).thenReturn(10d);
     when(circle.snapshotYield(anyLong(), any())).thenReturn(MeditationSitYield.empty());
     tick();
-    assertEquals("meditation.nothing", player.nextMessage());
+    assertEquals("meditation.nothing", Said.next(player));
     player.leaveVehicle();
     tick();
     sit();
@@ -193,7 +194,7 @@ class MeditationServiceTest {
         .thenReturn(new MeditationSitYield(Map.of("a", 1d), null));
     when(circle.canGainResonance(any(), any(), any())).thenReturn(false);
     tick();
-    assertEquals("meditation.nothing", player.nextMessage());
+    assertEquals("meditation.nothing", Said.next(player));
     player.disconnect();
     tick();
   }
@@ -237,10 +238,10 @@ class MeditationServiceTest {
     try (var rp = mockStatic(RPCharacters.class)) {
       when(session.claimTiredNotice()).thenReturn(true);
       service.onSwing(new PlayerAnimationEvent(player));
-      assertEquals("meditation.tired", player.nextMessage());
+      assertEquals("meditation.tired", Said.next(player));
       when(session.claimTiredNotice()).thenReturn(false);
       service.onSwing(new PlayerAnimationEvent(player));
-      assertNull(player.nextMessage());
+      assertNull(Said.next(player));
       var focus = mock(FocusService.class);
       rp.when(RPCharacters::getFocusService).thenReturn(focus);
       service.onSwing(new PlayerAnimationEvent(player));
@@ -253,7 +254,7 @@ class MeditationServiceTest {
           new PlayerInteractEvent(player, Action.LEFT_CLICK_BLOCK, null, null, null));
       verify(session).playComplete(player);
       verify(session).beginWindDown();
-      assertEquals("meditation.complete", player.nextMessage());
+      assertEquals("meditation.complete", Said.next(player));
       service.onInteract(new PlayerInteractEvent(player, Action.RIGHT_CLICK_AIR, null, null, null));
       service.onSwing(new PlayerAnimationEvent(player, PlayerAnimationType.OFF_ARM_SWING));
       when(session.isWindingDown()).thenReturn(true);

@@ -10,7 +10,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.fillchest.ArtifactFillChestService;
 import net.tfminecraft.magic.artifact.fillchest.ArtifactFillChestService.Pending;
 
@@ -40,12 +40,12 @@ public final class ArtifactFillChestListener implements Listener {
         }
         if (System.currentTimeMillis() > held.expireAtMs()) {
             ArtifactFillChestService.clear(player.getUniqueId());
-            player.sendMessage(Messages.get("fillchest.expired"));
+            Texts.error(player, "fillchest.expired");
             return;
         }
         event.setCancelled(true);
         int placed = ArtifactFillChestService.fill(block, held);
         ArtifactFillChestService.consume(player.getUniqueId());
-        player.sendMessage(Messages.get("fillchest.done", "count", Integer.toString(placed)));
+        Texts.requiredStaff(player, "fillchest.done", "count", Integer.toString(placed));
     }
 }

@@ -63,6 +63,7 @@ class GearOrbServiceCoverageTest extends GearCoverageSupport {
 
   GearOrbSession begin(Player p) {
     assertTrue(GearOrbService.begin(p, station, Map.of(), "fire", 1));
+    assertTrue(GearOrbService.isAttuning(p.getUniqueId()));
     return sessions.constructed().getLast();
   }
 

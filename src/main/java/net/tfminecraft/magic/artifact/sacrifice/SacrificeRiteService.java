@@ -24,7 +24,7 @@ import net.tfminecraft.rpcharacters.objects.RPCharacter;
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.interactiblefurniture.furniture.PlacedSlot;
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.aura.AuraVessels;
 import net.tfminecraft.magic.artifact.shrine.ShrineChargeService;
 import net.tfminecraft.magic.integration.RpCharactersBridge;
@@ -60,17 +60,17 @@ public final class SacrificeRiteService {
             return;
         }
         if (!SessionGuard.ready(caster)) {
-            caster.sendMessage(Messages.get("sacrifice.fail.no_character"));
+            Texts.refused(caster, "sacrifice.fail.no_character");
             return;
         }
         if ((SacrificeRegistry.isOneRitePerCaster() || SacrificeRegistry.isRefuseNewWordsWhileActive())
                 && hasCaster(caster.getUniqueId())) {
-            caster.sendMessage(Messages.get("sacrifice.fail.active"));
+            Texts.refused(caster, "sacrifice.fail.active");
             return;
         }
         if (SacrificeRegistry.isRequireDaggerInHand()
                 && !SacrificeDaggerMatcher.matches(caster.getInventory().getItemInMainHand())) {
-            caster.sendMessage(Messages.get("sacrifice.fail.no_dagger"));
+            Texts.refused(caster, "sacrifice.fail.no_dagger");
             return;
         }
         SacrificeTargeting.Result target = SacrificeTargeting.find(caster, elementId);
@@ -81,7 +81,7 @@ public final class SacrificeRiteService {
         CharacterSession casterSession = Characters.currentSession(caster).orElse(null);
         CharacterSession victimSession = Characters.currentSession(target.getVictim()).orElse(null);
         if (!SessionGuard.isCurrent(victimSession)) {
-            caster.sendMessage(Messages.get("sacrifice.fail.victim_no_character"));
+            Texts.error(caster, "sacrifice.fail.victim_no_character");
             return;
         }
         SacrificeRiteSession session = new SacrificeRiteSession(
@@ -93,7 +93,7 @@ public final class SacrificeRiteService {
                 target.getScore(),
                 System.currentTimeMillis(), casterSession, victimSession);
         byCaster.put(caster.getUniqueId(), session);
-        target.getVictim().sendMessage(Messages.get("sacrifice.dread"));
+        Texts.info(target.getVictim(), "sacrifice.dread");
         ensureTicker();
         SacrificeRiteFx.ensureRunning();
     }
@@ -207,18 +207,18 @@ public final class SacrificeRiteService {
 
     private static void sendFail(Player caster, SacrificeTargeting.Fail fail) {
         if (fail == SacrificeTargeting.Fail.NO_SCORE) {
-            caster.sendMessage(Messages.get("sacrifice.fail.no_score"));
+            Texts.info(caster, "sacrifice.fail.no_score");
             return;
         }
         if (fail == SacrificeTargeting.Fail.MIN_SCORE) {
-            caster.sendMessage(Messages.get("sacrifice.fail.min_score"));
+            Texts.info(caster, "sacrifice.fail.min_score");
             return;
         }
         if (fail == SacrificeTargeting.Fail.FULL) {
-            caster.sendMessage(Messages.get("sacrifice.fail.full"));
+            Texts.info(caster, "sacrifice.fail.full");
             return;
         }
-        caster.sendMessage(Messages.get("sacrifice.fail.no_target"));
+        Texts.refused(caster, "sacrifice.fail.no_target");
     }
 
     private static void cancel(SacrificeRiteSession session, boolean notifyVictim) {
@@ -226,7 +226,7 @@ public final class SacrificeRiteService {
         if (notifyVictim) {
             Player victim = Bukkit.getPlayer(session.getVictimId());
             if (victim != null && victim.isOnline()) {
-                victim.sendMessage(Messages.get("sacrifice.subside"));
+                Texts.info(victim, "sacrifice.subside");
             }
         }
         if (byCaster.isEmpty()) {
@@ -298,7 +298,7 @@ public final class SacrificeRiteService {
         }
         if (session.charge() >= 1.0 && !session.isNearSent()) {
             session.setNearSent(true);
-            victim.sendMessage(Messages.get("sacrifice.near"));
+            Texts.info(victim, "sacrifice.near");
         }
         return true;
     }
