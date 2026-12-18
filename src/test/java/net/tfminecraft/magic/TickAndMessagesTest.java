@@ -142,7 +142,12 @@ class TickAndMessagesTest {
     assertEquals("Bundled Alex", Messages.get("fallback", "name", "Alex"));
     assertEquals("blank", Messages.get("blank"));
     assertEquals("missing", Messages.get("missing"));
-    Messages.load(temp.resolve("missing").toFile());
+    Path other = temp.resolve("other.yml");
+    Files.writeString(other, "live: [");
+    Messages.load(other.toFile());
+    assertEquals("Bundled", Messages.get("live"));
+    Files.delete(file);
+    Messages.load(file.toFile());
     assertEquals("Bundled", Messages.get("live"));
     Messages.loadFromResources();
     assertEquals("Bundled", Messages.getRaw("live"));

@@ -27,10 +27,12 @@ public final class Messages {
         bundled = readBundled();
         FileConfiguration loaded = new YamlConfiguration();
         try {
-            loaded.load(file);
+            if (!Files.notExists(file.toPath())) {
+                loaded.loadFromString(Files.readString(file.toPath()));
+            }
             lastFile = file;
             lastBase = loaded;
-        } catch (IOException | InvalidConfigurationException ex) {
+        } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
             Magic.plugin.getLogger().severe("[Magic] Failed to load messages.yml: " + ex.getMessage());
         }
         config = file.equals(lastFile) ? copyInto(lastBase, new YamlConfiguration()) : new YamlConfiguration();
