@@ -131,6 +131,13 @@ class TickAndMessagesTest {
     Files.writeString(file, "live: 'Hello {name}'\nfallback: ''\n");
     Messages.load(file.toFile());
     assertEquals("Hello Alice", Messages.get("live", "name", "Alice"));
+    Path module = temp.resolve("module.yml");
+    Files.writeString(module, "live: Overlay\n");
+    Messages.overlay(module.toFile(), "module.yml");
+    assertEquals("Overlay", Messages.get("live"));
+    Files.writeString(file, "live: [");
+    Messages.load(file.toFile());
+    assertEquals("Hello Alice", Messages.get("live", "name", "Alice"));
     assertEquals("Hello ", Messages.get("live", "name", null, "ignored"));
     assertEquals("Bundled Alex", Messages.get("fallback", "name", "Alex"));
     assertEquals("blank", Messages.get("blank"));

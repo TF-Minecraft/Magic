@@ -46,6 +46,6 @@ public final class ArtifactFillChestListener implements Listener {
         event.setCancelled(true);
         int placed = ArtifactFillChestService.fill(block, held);
         ArtifactFillChestService.consume(player.getUniqueId());
-        Texts.staff(player, "fillchest.done", "count", Integer.toString(placed));
+        Texts.requiredStaff(player, "fillchest.done", "count", Integer.toString(placed));
     }
 }

@@ -1,5 +1,6 @@
 # Every ordinary text Magic shows. The server's own file only needs the lines it changes.
-# Set a text to "" to stop sending it.
+# Set a text to "" to stop sending it. Chest replacement warnings and receipts
+# and reload diagnostics always use chat and fall back to their bundled wording.
 #
 # <text> normal, <val> values, <accent> names and commands, <success>, <warning>, <error>.
 # <bar> is a separator and <bullet> a list mark. {name} is filled in by the plugin.

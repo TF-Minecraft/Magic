@@ -145,6 +145,23 @@ class TextsTest {
   }
 
   @Test
+  void mandatoryStaffNoticesSurviveBlankOverridesAndKeepCustomWording() throws IOException {
+    Player player = mock(Player.class);
+    server("fillchest:\n  armed: ''\n  done: '   '\nreload:\n  text_problems: ''\n");
+    Texts.requiredStaff(player, "fillchest.armed");
+    Texts.requiredStaff(player, "fillchest.done", "count", 7);
+    Texts.requiredStaff(player, "reload.text_problems");
+    assertEquals("Right-click a chest within 30s to wipe it and fill artifacts.", Said.nextMessage(player).plain());
+    assertEquals("Filled 7 chest slots.", Said.nextMessage(player).plain());
+    assertTrue(Said.nextMessage(player).plain().contains("messages.yml"));
+    server("fillchest:\n  armed: { text: 'Replace the chest contents', channel: action_bar }\n");
+    Texts.requiredStaff(player, "fillchest.armed");
+    Message custom = Said.nextMessage(player);
+    assertEquals("Replace the chest contents", custom.plain());
+    assertEquals(Set.of(Channel.CHAT), custom.channels());
+  }
+
+  @Test
   void linesFromAnOlderFileStillWork() throws IOException {
     server("artifact:\n  roll:\n    header: '{color}{rarity}#aaaaaa {element} cap {cap}'\n"
         + "cast:\n  refuse_sub_foreign: '#aaaaaa§oThis weapon holds no {element}'\n");

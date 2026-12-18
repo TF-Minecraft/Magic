@@ -96,7 +96,7 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
             boolean ok = Magic.plugin.reloadAll();
             Texts.staff(sender, ok ? "reload.success" : "reload.failed");
             if (Texts.hasProblems()) {
-                Texts.staff(sender, "reload.text_problems");
+                Texts.requiredStaff(sender, "reload.text_problems");
             }
             return true;
         }
@@ -240,7 +240,7 @@ public final class MagicCommand implements CommandExecutor, TabCompleter {
                 ? args[1].toLowerCase(Locale.ROOT)
                 : null;
         ArtifactFillChestService.arm(player.getUniqueId(), mode, typeId);
-        Texts.staff(sender, "fillchest.armed");
+        Texts.requiredStaff(sender, "fillchest.armed");
         return true;
     }
 

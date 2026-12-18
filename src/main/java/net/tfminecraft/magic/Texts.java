@@ -26,7 +26,8 @@ import net.tfminecraft.tlibs.feedback.PluginMessages;
  */
 public final class Texts {
 
-    private static volatile PluginMessages messages = PluginMessages.bundled(Texts.class);
+    private static final PluginMessages DEFAULTS = PluginMessages.bundled(Texts.class);
+    private static volatile PluginMessages messages = DEFAULTS;
     private static Plugin loadedFor;
 
     private Texts() {}
@@ -82,6 +83,16 @@ public final class Texts {
     /** Staff only; the message names the plugin. */
     public static void staff(CommandSender to, String key, Object... values) {
         get(MessageType.STAFF, key, values).send(to);
+    }
+
+    /** Destructive command notices and reload diagnostics must remain visible in chat. */
+    public static void requiredStaff(CommandSender to, String key, Object... values) {
+        Arg[] args = args(values);
+        Message notice = messages.get(key, MessageType.STAFF, args);
+        if (notice.plain().isBlank()) {
+            notice = DEFAULTS.get(key, MessageType.STAFF, args);
+        }
+        notice.on(Channel.CHAT).send(to);
     }
 
     /**

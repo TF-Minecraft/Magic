@@ -15,6 +15,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
  */
 public final class Messages {
 
+    // Retain only the base file. Module overlays are read afresh even after a rejected reload.
+    private static File lastFile;
+    private static FileConfiguration lastBase;
     private static FileConfiguration config;
     private static FileConfiguration bundled;
 
@@ -25,11 +28,12 @@ public final class Messages {
         FileConfiguration loaded = new YamlConfiguration();
         try {
             loaded.load(file);
-            config = loaded;
+            lastFile = file;
+            lastBase = loaded;
         } catch (IOException | InvalidConfigurationException ex) {
             Magic.plugin.getLogger().severe("[Magic] Failed to load messages.yml: " + ex.getMessage());
-            config = bundled != null ? bundled : new YamlConfiguration();
         }
+        config = file.equals(lastFile) ? copyInto(lastBase, new YamlConfiguration()) : new YamlConfiguration();
     }
 
     public static void loadFromResources() {
