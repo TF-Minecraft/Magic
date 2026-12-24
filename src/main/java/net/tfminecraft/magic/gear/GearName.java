@@ -100,7 +100,7 @@ public final class GearName {
         return rebuilt;
     }
 
-    /** Whether the weapon shows another name than its MMOItems data gives it. */
+    /** Whether the weapon shows another name than its MMOItems data gives it, or that is unknown. */
     @SuppressWarnings("deprecation")
     private static boolean isRenamed(ItemStack stack) {
         ItemMeta meta = stack.getItemMeta();
@@ -111,8 +111,13 @@ public final class GearName {
         ItemStack unnamed = stack.clone();
         meta.displayName(null);
         unnamed.setItemMeta(meta);
-        ItemStack built = new LiveMMOItem(NBTItem.get(unnamed)).newBuilder().buildSilently();
-        return !shown.equals(built.getItemMeta().getDisplayName());
+        try {
+            ItemStack built = new LiveMMOItem(NBTItem.get(unnamed)).newBuilder().buildSilently();
+            return !shown.equals(built.getItemMeta().getDisplayName());
+        } catch (RuntimeException ex) {
+            // The weapon itself is built by now, and its charge may be paid: never stop over the name.
+            return true;
+        }
     }
 
     /** Records the name written on the weapon. */

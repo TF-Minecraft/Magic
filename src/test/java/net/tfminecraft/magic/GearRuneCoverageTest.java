@@ -103,8 +103,9 @@ class GearRuneCoverageTest extends GearMmoCoverageSupport {
       meta.displayName(null);
       held.setItemMeta(meta);
       rebuilt.setItemMeta(meta);
-      RuneKeybind.apply(held, TriggerType.RIGHT_CLICK);
-      assertFalse(rebuilt.getItemMeta().hasDisplayName());
+      var unnamed = RuneKeybind.apply(held, TriggerType.RIGHT_CLICK);
+      assertEquals(RuneKeybind.Result.OK, unnamed.result());
+      assertFalse(unnamed.item().getItemMeta().hasDisplayName());
     }
   }
 

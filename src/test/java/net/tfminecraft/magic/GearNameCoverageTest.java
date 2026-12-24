@@ -18,6 +18,8 @@ import org.bukkit.*;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
 class GearNameCoverageTest extends GearMmoCoverageSupport {
@@ -288,8 +290,9 @@ class GearNameCoverageTest extends GearMmoCoverageSupport {
     }
   }
 
-  @Test
-  void refreshKeepsANameAPlayerGave() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void refreshKeepsANameAPlayerGave(boolean unreadable) {
     MockBukkit.createMockPlugin("MMOItems");
     MockBukkit.createMockPlugin("MythicLib");
     var item = crafted(core("Name", IRON));
@@ -309,7 +312,8 @@ class GearNameCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(built);
-                  when(builder.buildSilently()).thenReturn(item());
+                  if (unreadable) when(builder.buildSilently()).thenThrow(new IllegalStateException("bad"));
+                  else when(builder.buildSilently()).thenReturn(item());
                 })) {
       models
           .when(() -> GearModelResolver.apply(any(), any(), any()))
