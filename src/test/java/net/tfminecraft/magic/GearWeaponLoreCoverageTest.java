@@ -110,6 +110,34 @@ class GearWeaponLoreCoverageTest extends GearCoverageSupport {
   }
 
   @Test
+  void olderLorestoneLinesWithOnlyACountStayToo() {
+    PartRegistry.register(part("core", 2));
+    var s = item();
+    var key = new NamespacedKey("tfmccore", "lorestone_lines");
+    var meta = s.getItemMeta();
+    meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, 3);
+    meta.setLore(List.of("Own text"));
+    s.setItemMeta(meta);
+    GearProvenance.stamp(s, GearType.STAFF, List.of(part("core", 2)));
+    WeaponLore.apply(s);
+    var block = plain(s);
+    WeaponLore.apply(s);
+    assertEquals(block, plain(s), "Lines lost earlier are not taken from the block");
+
+    meta = s.getItemMeta();
+    var lore = new ArrayList<>(meta.getLore());
+    lore.addAll(List.of("§cMine", "Two"));
+    meta.setLore(lore);
+    s.setItemMeta(meta);
+    for (int i = 0; i < 2; i++) {
+      WeaponLore.apply(s);
+      var expected = new ArrayList<>(block);
+      expected.addAll(List.of("Mine", "Two"));
+      assertEquals(expected, plain(s));
+    }
+  }
+
+  @Test
   void stripsBothMarkerFormatsAndLegacyLabelsWithoutTouchingFlavor() throws Exception {
     for (String marker :
         List.of("§0§1§4§rTier II", "§0§1§4 old", "Resonance", "Unattuned", "Tier IV")) {
