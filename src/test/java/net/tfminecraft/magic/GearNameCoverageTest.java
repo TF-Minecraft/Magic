@@ -202,6 +202,7 @@ class GearNameCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(built);
+                  when(builder.buildSilently()).thenReturn(item());
                 })) {
       refs.when(() -> ItemRef.build("v.STICK")).thenAnswer(i -> item());
       models
@@ -238,6 +239,7 @@ class GearNameCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(built);
+                  when(builder.buildSilently()).thenReturn(item());
                 })) {
       models
           .when(() -> GearModelResolver.apply(any(), any(), any()))
@@ -268,6 +270,7 @@ class GearNameCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(built);
+                  when(builder.buildSilently()).thenReturn(item());
                 })) {
       models
           .when(() -> GearModelResolver.apply(any(), any(), any()))
@@ -281,7 +284,43 @@ class GearNameCoverageTest extends GearMmoCoverageSupport {
               eq(ItemStats.NAME),
               argThat(d -> d instanceof NameData n && IRON_STAFF.equals(n.getString())));
       assertNull(GearRefresher.refreshIfOutdated(result, null));
-      assertEquals(1, items.constructed().size());
+      assertEquals(2, items.constructed().size(), "One more to read the weapon's own name");
+    }
+  }
+
+  @Test
+  void refreshKeepsANameAPlayerGave() {
+    MockBukkit.createMockPlugin("MMOItems");
+    MockBukkit.createMockPlugin("MythicLib");
+    var item = crafted(core("Name", IRON));
+    var meta = item.getItemMeta();
+    meta.setDisplayName("§6Old Betsy");
+    item.setItemMeta(meta);
+    var built = item();
+    try (var nbt = mockStatic(NBTItem.class);
+        var stats = mockStatic(GearStatApplicator.class);
+        var models = mockStatic(GearModelResolver.class);
+        var skin = mockStatic(GearSkin.class, i -> i.getArgument(1));
+        var lore = mockStatic(WeaponLore.class);
+        var items =
+            mockConstruction(
+                LiveMMOItem.class,
+                (m, c) -> {
+                  var builder = mock(ItemStackBuilder.class);
+                  when(m.newBuilder()).thenReturn(builder);
+                  when(builder.build()).thenReturn(built);
+                  when(builder.buildSilently()).thenReturn(item());
+                })) {
+      models
+          .when(() -> GearModelResolver.apply(any(), any(), any()))
+          .thenAnswer(i -> i.getArgument(0));
+      lore.when(() -> WeaponLore.updateItem(any())).thenAnswer(i -> i.getArgument(0));
+      var result = GearRefresher.refreshIfOutdated(item, null);
+      assertEquals("§6Old Betsy", result.getItemMeta().getDisplayName());
+      assertEquals(IRON_STAFF, stored(result));
+      nbt.verify(() -> NBTItem.get(
+          (ItemStack) argThat(s -> s instanceof ItemStack i && !i.getItemMeta().hasDisplayName())));
+      assertEquals("§6Old Betsy", item.getItemMeta().getDisplayName());
     }
   }
 

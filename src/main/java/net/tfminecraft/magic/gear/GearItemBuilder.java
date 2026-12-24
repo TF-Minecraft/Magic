@@ -52,6 +52,7 @@ public final class GearItemBuilder {
         rewritten = GearSkin.keep(stack, GearModelResolver.apply(rewritten, type, parts));
         copyGearPdc(stack, rewritten);
         if (named) {
+            GearName.keepRenamed(stack, rewritten);
             GearName.stamp(rewritten, name);
         }
         GearProvenance.lockSockets(rewritten);
