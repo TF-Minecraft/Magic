@@ -9,6 +9,8 @@ import java.util.*;
 import net.Indyuce.mmoitems.ItemStats;
 import net.Indyuce.mmoitems.api.item.mmoitem.LiveMMOItem;
 import net.Indyuce.mmoitems.stat.data.*;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.tfminecraft.magic.gear.*;
 import org.bukkit.*;
 import org.bukkit.inventory.*;
@@ -57,12 +59,15 @@ class GearRuneCoverageTest extends GearMmoCoverageSupport {
   }
 
   @Test
-  void rebindingCopiesModifiersAndPreservesAmount() {
+  void rebindingCopiesModifiersAndPreservesAmountAndName() {
     Cache.runeTypes.add("rune");
     MockBukkit.createMockPlugin("MMOItems");
     MockBukkit.createMockPlugin("MythicLib");
     var held = item();
     held.setAmount(4);
+    var meta = held.getItemMeta();
+    meta.displayName(Component.text("Old Ember", NamedTextColor.GOLD));
+    held.setItemMeta(meta);
     var rebuilt = item();
     var bad = mock(AbilityData.class);
     var good = mock(AbilityData.class);
@@ -82,6 +87,7 @@ class GearRuneCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(net.Indyuce.mmoitems.api.item.build.ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(rebuilt);
+                  when(builder.buildSilently()).thenAnswer(call -> item());
                 })) {
       var data = mock(NBTItem.class);
       when(data.hasType()).thenReturn(true);
@@ -91,7 +97,15 @@ class GearRuneCoverageTest extends GearMmoCoverageSupport {
       assertEquals(RuneKeybind.Result.OK, result.result());
       assertSame(rebuilt, result.item());
       assertEquals(4, rebuilt.getAmount());
+      assertEquals(
+          Component.text("Old Ember", NamedTextColor.GOLD), rebuilt.getItemMeta().displayName());
       verify(abilities.constructed().getFirst()).setModifier("damage", 12);
+      meta.displayName(null);
+      held.setItemMeta(meta);
+      rebuilt.setItemMeta(meta);
+      var unnamed = RuneKeybind.apply(held, TriggerType.RIGHT_CLICK);
+      assertEquals(RuneKeybind.Result.OK, unnamed.result());
+      assertFalse(unnamed.item().getItemMeta().hasDisplayName());
     }
   }
 

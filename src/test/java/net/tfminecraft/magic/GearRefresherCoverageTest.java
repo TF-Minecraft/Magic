@@ -112,6 +112,7 @@ class GearRefresherCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(built);
+                  when(builder.buildSilently()).thenReturn(item());
                 })) {
       model
           .when(() -> GearModelResolver.apply(any(), any(), any()))
@@ -155,6 +156,7 @@ class GearRefresherCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(built);
+                  when(builder.buildSilently()).thenReturn(item());
                 })) {
       model
           .when(() -> GearModelResolver.apply(any(), any(), any()))
@@ -189,6 +191,7 @@ class GearRefresherCoverageTest extends GearMmoCoverageSupport {
                   var builder = mock(ItemStackBuilder.class);
                   when(m.newBuilder()).thenReturn(builder);
                   when(builder.build()).thenReturn(built);
+                  when(builder.buildSilently()).thenReturn(item());
                 })) {
       nbt.when(() -> NBTItem.get(any(ItemStack.class))).thenReturn(nbtItem);
       model
@@ -238,6 +241,7 @@ class GearRefresherCoverageTest extends GearMmoCoverageSupport {
                     else if (scenario == 6)
                       when(builder.build()).thenThrow(new IllegalStateException("bad"));
                     else when(builder.build()).thenReturn(built);
+                    when(builder.buildSilently()).thenReturn(item());
                   })) {
         model
             .when(() -> GearModelResolver.apply(any(), any(), any()))
