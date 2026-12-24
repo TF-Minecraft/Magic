@@ -92,8 +92,8 @@ public final class GearName {
 
     /** The rebuilt weapon with the old one's name when a player gave it one, such as with a Namestone. */
     static ItemStack keepRenamed(ItemStack old, ItemStack rebuilt) {
-        ItemMeta meta = rebuilt == null ? null : rebuilt.getItemMeta();
-        if (meta != null && isRenamed(old)) {
+        if (isRenamed(old)) {
+            ItemMeta meta = rebuilt.getItemMeta();
             meta.displayName(old.getItemMeta().displayName());
             rebuilt.setItemMeta(meta);
         }
@@ -104,7 +104,7 @@ public final class GearName {
     @SuppressWarnings("deprecation")
     private static boolean isRenamed(ItemStack stack) {
         ItemMeta meta = stack.getItemMeta();
-        if (meta == null || !meta.hasDisplayName()) {
+        if (!meta.hasDisplayName()) {
             return false;
         }
         String shown = meta.getDisplayName();

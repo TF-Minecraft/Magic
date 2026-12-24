@@ -100,6 +100,11 @@ class GearRuneCoverageTest extends GearMmoCoverageSupport {
       assertEquals(
           Component.text("Old Ember", NamedTextColor.GOLD), rebuilt.getItemMeta().displayName());
       verify(abilities.constructed().getFirst()).setModifier("damage", 12);
+      meta.displayName(null);
+      held.setItemMeta(meta);
+      rebuilt.setItemMeta(meta);
+      RuneKeybind.apply(held, TriggerType.RIGHT_CLICK);
+      assertFalse(rebuilt.getItemMeta().hasDisplayName());
     }
   }
 

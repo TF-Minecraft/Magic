@@ -241,7 +241,7 @@ class GearRefresherCoverageTest extends GearMmoCoverageSupport {
                     else if (scenario == 6)
                       when(builder.build()).thenThrow(new IllegalStateException("bad"));
                     else when(builder.build()).thenReturn(built);
- when(builder.buildSilently()).thenReturn(item());
+                    when(builder.buildSilently()).thenReturn(item());
                   })) {
         model
             .when(() -> GearModelResolver.apply(any(), any(), any()))

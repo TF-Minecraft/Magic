@@ -103,6 +103,9 @@ class GearWeaponLoreCoverageTest extends GearCoverageSupport {
           assertEquals(expected, plain(s));
         }
       }
+      when(tags.getString("TFMCCORE_STONE_TEXT")).thenReturn("");
+      WeaponLore.apply(s);
+      assertEquals(block, plain(s), "Without the tag there are none");
     }
   }
 
