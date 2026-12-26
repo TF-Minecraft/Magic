@@ -1,7 +1,9 @@
 package net.tfminecraft.magic.blood;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -33,5 +35,34 @@ public final class HusbandryOwners {
             return List.of();
         }
         return out;
+    }
+
+    /**
+     * Whom an animal is taken from, for the limit per owner: its guild (guild:id) when one owns it, else
+     * the account of each owner, so all of a player's characters count together.
+     */
+    static Set<String> keys(UUID animal, List<Owner> owners) {
+        if (ask("guildOf", animal) instanceof UUID guild) {
+            return Set.of("guild:" + guild);
+        }
+        Set<String> out = new LinkedHashSet<>();
+        for (Owner owner : owners) {
+            out.add(owner.account().toString());
+        }
+        return out;
+    }
+
+    /** Whether Cooking already told the owners that this animal was led away. */
+    static boolean missed(UUID animal) {
+        return Boolean.TRUE.equals(ask("isLedAway", animal));
+    }
+
+    /** What Cooking answers, or null from a version that does not know the question. */
+    private static Object ask(String question, UUID animal) {
+        try {
+            return Class.forName(serviceClass).getMethod(question, UUID.class).invoke(null, animal);
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            return null;
+        }
     }
 }

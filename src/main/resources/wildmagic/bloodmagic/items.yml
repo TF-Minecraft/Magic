@@ -12,6 +12,8 @@ items:
       - "#8c8c8c§oA slab of old carved stone, worn smooth"
       - "#8c8c8c§oby hands that are long gone."
       - "#5c5c5c§oIt is heavier than it should be."
+      - "#5c5c5c§oIt longs for deep rock, and a chamber"
+      - "#5c5c5c§onine paces wide."
   # Both knives are MMOItems lore weapons (name, lore, stats and look come from MMOItems):
   # the plain knife shows as Hunting Knife, the blood knife as Ritual Knife.
   ritual_knife:

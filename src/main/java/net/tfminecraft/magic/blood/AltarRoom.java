@@ -13,6 +13,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.Levelled;
+import org.bukkit.block.data.Openable;
 import org.bukkit.block.data.type.Candle;
 
 import net.tfminecraft.magic.meditation.MeditationCache;
@@ -36,20 +37,32 @@ public final class AltarRoom {
     public enum Verdict {
         OK,
         TOO_MUCH,
-        BLOCKED,
+        /** Water or lava in or against the room. */
+        LIQUID,
+        /** A container, a sign, furniture or anything else built that will not move. */
+        FIXTURE,
+        /** Bedrock. */
+        BEDROCK,
+        /** Another altar, or ground one has changed. */
+        ALTAR,
+        /** A protected region. */
+        REGION,
         SHALLOW,
+        /** The way down lets the sky look straight into the room. */
+        DAYLIGHT,
         /** No way out: the chamber is locked once laid, so it needs a doorway two blocks high in a wall. */
         SEALED
     }
 
     /**
      * What placing the altar would change: blocks carved to air, blocks laid, hidden lights in the top
-     * corners, lit candles in the floor corners, and the glow just above the altar (or null).
+     * corners, lit candles in the floor corners, and the glow just above the altar (or null). A refusal
+     * may name the block that caused it.
      */
     public record Plan(Verdict verdict, List<Block> carve, Map<Block, Material> lay, List<Block> lights,
-            List<Block> candles, Block glow) {
-        static Plan refused(Verdict verdict) {
-            return new Plan(verdict, List.of(), Map.of(), List.of(), List.of(), null);
+            List<Block> candles, Block glow, Block cause) {
+        static Plan refused(Verdict verdict, Block cause) {
+            return new Plan(verdict, List.of(), Map.of(), List.of(), List.of(), null, cause);
         }
 
         public void apply() {
@@ -100,7 +113,7 @@ public final class AltarRoom {
      */
     public static Plan plan(Block target, Block standingOn) {
         if (!BloodConfig.roomEnabled()) {
-            return new Plan(Verdict.OK, List.of(), Map.of(), List.of(), List.of(), null);
+            return new Plan(Verdict.OK, List.of(), Map.of(), List.of(), List.of(), null, null);
         }
         int half = halfWidth();
         int height = BloodConfig.roomHeight();
@@ -112,14 +125,16 @@ public final class AltarRoom {
         List<Block> lights = new ArrayList<>();
         List<Block> candles = new ArrayList<>();
         int filled = 0;
+        int thin = 0;
         boolean doorway = false;
         for (int dx = -half - 1; dx <= half + 1; dx++) {
             for (int dz = -half - 1; dz <= half + 1; dz++) {
                 boolean inside = Math.abs(dx) <= half && Math.abs(dz) <= half;
                 int x = target.getX() + dx;
                 int z = target.getZ() + dz;
-                if (AltarRegions.blocked(world.getBlockAt(x, target.getY() - 1, z).getLocation())) {
-                    return Plan.refused(Verdict.BLOCKED);
+                Block ground = world.getBlockAt(x, target.getY() - 1, z);
+                if (AltarRegions.blocked(ground.getLocation())) {
+                    return Plan.refused(Verdict.REGION, ground);
                 }
                 for (int dy = -1; dy <= height; dy++) {
                     Block block = world.getBlockAt(x, target.getY() + dy, z);
@@ -129,7 +144,7 @@ public final class AltarRoom {
                     if (inside && dy >= 0 && dy < height) {
                         if (!block.isEmpty()) {
                             if (!movable(block)) {
-                                return Plan.refused(Verdict.BLOCKED);
+                                return Plan.refused(obstacle(block), block);
                             }
                             carve.add(block);
                         }
@@ -144,21 +159,21 @@ public final class AltarRoom {
                     }
                     // The shell: floor, ceiling and the wall ring around the room.
                     if (block.isLiquid() || BloodAltars.at(block) != null || AltarCorruption.isCorrupted(block)) {
-                        return Plan.refused(Verdict.BLOCKED);
+                        return Plan.refused(obstacle(block), block);
                     }
                     boolean floor = inside && dy == -1;
-                    if (!block.getType().isSolid()) {
+                    if (floor ? !block.getType().isSolid() : passable(block)) {
                         if (floor) {
                             if (!movable(block)) {
-                                return Plan.refused(Verdict.BLOCKED);
+                                return Plan.refused(obstacle(block), block);
                             }
                             lay.put(block, holes != null ? holes : RoomTemplate.floor(random));
                             filled++;
                         } else if (touchesLiquid(block)) {
                             // An opening left in the wall or ceiling must not let water or lava in.
-                            return Plan.refused(Verdict.BLOCKED);
+                            return Plan.refused(Verdict.LIQUID, block);
                         } else if (dy == 0 && Math.abs(dx) != Math.abs(dz)
-                                && !block.getRelative(0, 1, 0).getType().isSolid()) {
+                                && passable(block.getRelative(0, 1, 0))) {
                             doorway = true;
                         }
                         continue;
@@ -170,20 +185,27 @@ public final class AltarRoom {
                     }
                 }
                 if (inside && BloodConfig.requireUnderground()
-                        && cover(world, x, target.getY() + height - 1, z) < BloodConfig.minCover()) {
-                    return Plan.refused(Verdict.SHALLOW);
+                        && !AltarPlacement.covered(world, x, target.getY() + height - 1, z)) {
+                    // A narrow shaft down into the room is a way in, unless the sky looks down it.
+                    Block over = world.getBlockAt(x, target.getY() + height, z);
+                    if (++thin > BloodConfig.shaftColumns()) {
+                        return Plan.refused(Verdict.SHALLOW, over);
+                    }
+                    if (!over.getType().isOccluding() && over.getLightFromSky() > 0) {
+                        return Plan.refused(Verdict.DAYLIGHT, over);
+                    }
                 }
             }
         }
         if (carve.size() + filled > BloodConfig.roomMaxChanges()) {
-            return Plan.refused(Verdict.TOO_MUCH);
+            return Plan.refused(Verdict.TOO_MUCH, null);
         }
         if (!doorway) {
-            return Plan.refused(Verdict.SEALED);
+            return Plan.refused(Verdict.SEALED, null);
         }
         Block glow = RoomTemplate.altarLight() > 0 ? target.getRelative(BlockFace.UP) : null;
         return new Plan(Verdict.OK, List.copyOf(carve), Collections.unmodifiableMap(lay), List.copyOf(lights),
-                List.copyOf(candles), glow);
+                List.copyOf(candles), glow, null);
     }
 
     /** The four outer corners of the locked area at the altar's height, for the claim check. */
@@ -222,6 +244,22 @@ public final class AltarRoom {
         return null;
     }
 
+    /** Open air or the like, or a door, gate or trapdoor: a way through that the chamber leaves as it is. */
+    static boolean passable(Block block) {
+        return !block.getType().isSolid() || block.getBlockData() instanceof Openable;
+    }
+
+    /** Why a block the room cannot move stays where it is. */
+    static Verdict obstacle(Block block) {
+        if (block.isLiquid()) {
+            return Verdict.LIQUID;
+        }
+        if (BloodAltars.at(block) != null || AltarCorruption.isCorrupted(block)) {
+            return Verdict.ALTAR;
+        }
+        return block.getType() == Material.BEDROCK ? Verdict.BEDROCK : Verdict.FIXTURE;
+    }
+
     /** Neither liquid, unbreakable, a container or other block entity, an altar nor what one changed. */
     static boolean movable(Block block) {
         if (block.isLiquid() || block.getType().getHardness() < 0 || block.getState() instanceof TileState) {
@@ -238,17 +276,5 @@ public final class AltarRoom {
             }
         }
         return Material.STONE;
-    }
-
-    /** Light-blocking blocks above the room's top in this column, up to the scan height. */
-    static int cover(World world, int x, int top, int z) {
-        int highest = Math.min(world.getMaxHeight() - 1, top + BloodConfig.coverScanHeight());
-        int count = 0;
-        for (int y = top + 1; y <= highest; y++) {
-            if (world.getBlockAt(x, y, z).getType().isOccluding()) {
-                count++;
-            }
-        }
-        return count;
     }
 }

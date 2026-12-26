@@ -53,6 +53,11 @@ public final class StolenClues {
         LEASHED.put(animal.getUniqueId(), new Origin(animal.getLocation().clone(), clock.getAsLong()));
     }
 
+    /** Forgets where an animal was led away from. */
+    static void forget(Entity animal) {
+        LEASHED.remove(animal.getUniqueId());
+    }
+
     /** Leaves the trace and the keepers' notes for an animal taken to the altar. */
     public static void leave(LivingEntity animal, List<HusbandryOwners.Owner> owners, Location altar) {
         long now = clock.getAsLong();

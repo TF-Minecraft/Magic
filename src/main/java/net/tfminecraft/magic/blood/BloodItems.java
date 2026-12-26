@@ -38,13 +38,7 @@ public final class BloodItems {
         if (!def.name().isBlank()) {
             meta.setDisplayName(MagicText.format(def.name()));
         }
-        if (!def.lore().isEmpty()) {
-            List<String> lore = new ArrayList<>();
-            for (String line : def.lore()) {
-                lore.add(MagicText.format(line));
-            }
-            meta.setLore(lore);
-        }
+        lore(meta, def);
         if (kind != BloodItemKind.ALTAR) {
             meta.setUnbreakable(true);
             meta.addItemFlags(ItemFlag.HIDE_UNBREAKABLE);
@@ -55,6 +49,25 @@ public final class BloodItems {
         item.setItemMeta(meta);
         BloodLooks.protect(item);
         return item;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void lore(ItemMeta meta, BloodConfig.ItemDef def) {
+        if (def.lore().isEmpty()) {
+            return;
+        }
+        List<String> lore = new ArrayList<>();
+        for (String line : def.lore()) {
+            lore.add(MagicText.format(line));
+        }
+        meta.setLore(lore);
+    }
+
+    /** Gives an item handed out earlier the lines its kind has now. */
+    static void relore(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        lore(meta, BloodConfig.item(kind(item)));
+        item.setItemMeta(meta);
     }
 
     /** The blood item kind, or null for any other item. */

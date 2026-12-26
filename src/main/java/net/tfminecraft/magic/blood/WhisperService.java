@@ -1,5 +1,6 @@
 package net.tfminecraft.magic.blood;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -291,6 +292,10 @@ public final class WhisperService {
     /** Says the next line for the record's stage. The teaching lines end in the gift. */
     public static void speakNext(Player player, BloodRecord record) {
         WhisperConfig.Speaker speaker = speaker(record);
+        if (record.getStage() == BloodStage.ANIMAL && BloodAltars.ofCharacter(record.getCharacterId()) == null
+                && speakUnplaced(player)) {
+            return;
+        }
         // From the knife on, the mage's own thoughts answer the god half the time.
         if ((record.getStage() == BloodStage.ANIMAL || record.getStage() == BloodStage.CHOICE)
                 && !WhisperConfig.voice(WhisperConfig.Speaker.SELF).lines(record.getStage()).isEmpty()
@@ -321,6 +326,28 @@ public final class WhisperService {
         if (!lines.isEmpty()) {
             speak(player, speaker, lines.get(pick(lines.size(), stageProgress(record))));
         }
+    }
+
+    /** While the stone is still carried, either voice says where it wants to lie. False without such lines. */
+    private static boolean speakUnplaced(Player player) {
+        List<WhisperConfig.Speaker> speakers = new ArrayList<>();
+        for (WhisperConfig.Speaker one : WhisperConfig.Speaker.values()) {
+            if (!WhisperConfig.voice(one).unplaced().isEmpty()) {
+                speakers.add(one);
+            }
+        }
+        if (speakers.isEmpty()) {
+            return false;
+        }
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (BloodItems.is(item, BloodItemKind.ALTAR)) {
+                BloodItems.relore(item);
+            }
+        }
+        WhisperConfig.Speaker speaker = speakers.get(random.nextInt(speakers.size()));
+        List<String> lines = WhisperConfig.voice(speaker).unplaced();
+        speak(player, speaker, lines.get(random.nextInt(lines.size())));
+        return true;
     }
 
     /**

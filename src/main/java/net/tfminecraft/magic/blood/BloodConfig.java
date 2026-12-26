@@ -35,13 +35,14 @@ public final class BloodConfig {
     private static List<String> worlds = List.of();
     private static boolean requireUnderground = true;
     private static int minCover = 3;
-    private static int coverScanHeight = 48;
+    private static int coverScanHeight = 400;
+    private static int shaftColumns = 12;
     private static boolean denyRegions = true;
     private static List<String> allowedRegions = List.of();
     private static int purifyCheckMinutes = 10;
     private static boolean roomEnabled = true;
     private static int roomHeight = 3;
-    private static int roomMaxChanges = 150;
+    private static int roomMaxChanges = 330;
     private static int huntPointsRequired = 7;
 
     static {
@@ -125,13 +126,14 @@ public final class BloodConfig {
         worlds = lower(config.getStringList("placement.worlds"));
         requireUnderground = config.getBoolean("placement.require_underground", true);
         minCover = Math.max(0, config.getInt("placement.min_cover", 3));
-        coverScanHeight = Math.max(1, config.getInt("placement.cover_scan_height", 48));
+        coverScanHeight = Math.max(1, config.getInt("placement.cover_scan_height", 400));
+        shaftColumns = Math.max(0, config.getInt("placement.shaft_columns", 12));
         denyRegions = config.getBoolean("placement.deny_regions", true);
         allowedRegions = lower(config.getStringList("placement.allowed_regions"));
         purifyCheckMinutes = Math.max(1, config.getInt("placement.purify_check_minutes", 10));
         roomEnabled = config.getBoolean("placement.room.enabled", true);
         roomHeight = Math.max(2, config.getInt("placement.room.height", 3));
-        roomMaxChanges = Math.max(0, config.getInt("placement.room.max_changes", 150));
+        roomMaxChanges = Math.max(0, config.getInt("placement.room.max_changes", 330));
         RoomTemplate.load(config.getConfigurationSection("placement.room.template"), log);
         huntPointsRequired = Math.max(1, config.getInt("hunt.points_required", 7));
         WhisperConfig.load(config.getConfigurationSection("whispers"), config.getConfigurationSection("voices"), log);
@@ -184,7 +186,7 @@ public final class BloodConfig {
     public static void reset() {
         roomEnabled = true;
         roomHeight = 3;
-        roomMaxChanges = 150;
+        roomMaxChanges = 330;
         RoomTemplate.reset();
         enabled = false;
         ITEMS.clear();
@@ -199,7 +201,8 @@ public final class BloodConfig {
         worlds = List.of();
         requireUnderground = true;
         minCover = 3;
-        coverScanHeight = 48;
+        coverScanHeight = 400;
+        shaftColumns = 12;
         denyRegions = true;
         allowedRegions = List.of();
         purifyCheckMinutes = 10;
@@ -263,6 +266,11 @@ public final class BloodConfig {
 
     public static int minCover() {
         return minCover;
+    }
+
+    /** How many of the chamber's columns may lack cover: a narrow shaft down to it. */
+    public static int shaftColumns() {
+        return shaftColumns;
     }
 
     public static int coverScanHeight() {

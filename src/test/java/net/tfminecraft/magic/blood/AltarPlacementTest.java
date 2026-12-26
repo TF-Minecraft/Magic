@@ -25,7 +25,7 @@ class AltarPlacementTest {
     try (BloodFixture fx = new BloodFixture(temp)) {
       Block block = fx.pocket(0, 10, 0);
       assertEquals(AltarPlacement.Result.OK, AltarPlacement.check(block));
-      assertEquals(48, AltarPlacement.cover(block));
+      assertEquals(54, AltarPlacement.cover(block));
     }
   }
 
@@ -53,11 +53,14 @@ class AltarPlacementTest {
       block.getRelative(0, -1, 0).setType(Material.STONE);
 
       ((BlockMock) block).setLightFromSky((byte) 4);
+      assertEquals(AltarPlacement.Result.DAYLIGHT, AltarPlacement.check(block));
+      ((BlockMock) block).setLightFromSky((byte) 15);
       assertEquals(AltarPlacement.Result.SKY, AltarPlacement.check(block));
       ((BlockMock) block).setLightFromSky((byte) 0);
 
+      assertEquals(AltarPlacement.Result.SHALLOW, AltarPlacement.check(fx.pocket(5, 63, 5)));
       Block high = fx.pocket(5, 300, 5);
-      assertEquals(AltarPlacement.Result.SHALLOW, AltarPlacement.check(high));
+      assertEquals(AltarPlacement.Result.HOLLOW, AltarPlacement.check(high));
       java.nio.file.Files.writeString(temp.resolve("u.yml"), "enabled: true\nplacement:\n  require_underground: false\n");
       BloodConfig.load(temp.resolve("u.yml").toFile(), fx.logger);
       assertEquals(AltarPlacement.Result.OK, AltarPlacement.check(high));
@@ -106,6 +109,24 @@ class AltarPlacementTest {
       } finally {
         WorldGuardAltarRegions.adapter = original;
       }
+    }
+  }
+
+  @Test
+  void aNarrowShaftOverheadIsDeepEnoughAWidePitIsNot() throws Exception {
+    try (BloodFixture fx = new BloodFixture(temp)) {
+      java.nio.file.Files.writeString(temp.resolve("s.yml"), "enabled: true\nplacement:\n  cover_scan_height: 20\n");
+      BloodConfig.load(temp.resolve("s.yml").toFile(), fx.logger);
+      Block foot = fx.pocket(0, 10, 0);
+      fx.open(0, 10, 0, 0, 40, 0);
+      assertEquals(0, AltarPlacement.cover(foot));
+      assertEquals(AltarPlacement.Result.OK, AltarPlacement.check(foot));
+      fx.open(-1, 11, -2, 1, 40, 2);
+      assertEquals(AltarPlacement.Result.HOLLOW, AltarPlacement.check(foot));
+      java.nio.file.Files.writeString(temp.resolve("n.yml"),
+          "enabled: true\nplacement:\n  cover_scan_height: 20\n  room:\n    enabled: false\n");
+      BloodConfig.load(temp.resolve("n.yml").toFile(), fx.logger);
+      assertEquals(AltarPlacement.Result.HOLLOW, AltarPlacement.check(foot));
     }
   }
 }

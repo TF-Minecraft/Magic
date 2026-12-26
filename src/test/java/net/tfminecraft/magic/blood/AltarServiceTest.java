@@ -65,7 +65,7 @@ class AltarServiceTest {
       BloodFixture.loadBundled(fx.logger);
       ItemStack named = BloodItems.create(BloodItemKind.ALTAR, "c1");
       assertTrue(named.getItemMeta().hasDisplayName());
-      assertEquals(3, named.getItemMeta().getLore().size());
+      assertEquals(5, named.getItemMeta().getLore().size());
     }
   }
 

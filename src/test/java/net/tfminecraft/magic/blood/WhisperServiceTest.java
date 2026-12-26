@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -450,5 +451,27 @@ class WhisperServiceTest {
     session.setEquilibrium(-12);
     when(sessions.get(player)).thenReturn(session);
     assertEquals(-12, (double) method.invoke(null, player));
+  }
+
+  @Test
+  void untilTheStoneIsLaidTheVoicesSayWhereItWantsToLie() {
+    BloodFixture.loadBundled(fx.logger);
+    PlayerMock player = fx.player("carrier");
+    BloodRecord record = fx.record("carrier", BloodStage.ANIMAL);
+    ItemStack stone = BloodItems.create(BloodItemKind.ALTAR, record.getCharacterId());
+    var meta = stone.getItemMeta();
+    meta.setLore(List.of("old"));
+    stone.setItemMeta(meta);
+    player.getInventory().setItem(4, stone);
+    for (int i = 0; i < 12; i++) {
+      WhisperService.speakNext(player, record);
+      String said = org.bukkit.ChatColor.stripColor(player.nextMessage());
+      assertTrue(said.matches(".*(set it on bare rock|a way out, child|still in my pack).*"), said);
+    }
+    assertEquals(5, player.getInventory().getItem(4).getItemMeta().getLore().size());
+
+    BloodAltars.add(BloodAltar.create(record.getCharacterId(), "o", fx.pocket(0, 10, 0), 0f, 1L));
+    WhisperService.speakNext(player, record);
+    assertFalse(org.bukkit.ChatColor.stripColor(player.nextMessage()).contains("in my pack"));
   }
 }

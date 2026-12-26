@@ -48,6 +48,8 @@ public final class AnimalRiteService {
         KNOWN,
         COOLDOWN,
         NOT_STOLEN,
+        /** Its owner has already given as many as one owner may. */
+        SAME_OWNER,
         TOO_FAR,
         BUSY
     }
@@ -100,6 +102,9 @@ public final class AnimalRiteService {
                 && owners.stream().noneMatch(owner -> owner.account().equals(player.getUniqueId()));
         if (AnimalConfig.requireStolen() && !stolen) {
             return Bind.NOT_STOLEN;
+        }
+        if (stolen && robbedEnough(record, animal.getUniqueId(), owners)) {
+            return Bind.SAME_OWNER;
         }
         if (animal.getWorld() != top.getWorld()
                 || animal.getLocation().distance(top) > AnimalConfig.bindRange()) {
@@ -169,7 +174,28 @@ public final class AnimalRiteService {
         }
         List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
         return !owners.isEmpty()
-                && owners.stream().noneMatch(owner -> owner.account().equals(player.getUniqueId()));
+                && owners.stream().noneMatch(owner -> owner.account().equals(player.getUniqueId()))
+                && !robbedEnough(record, animal.getUniqueId(), owners);
+    }
+
+    /** Whether one of the animal's owners has already given as many as one owner may (animal.max_per_owner). */
+    private static boolean robbedEnough(BloodRecord record, UUID animal, List<HusbandryOwners.Owner> owners) {
+        int most = AnimalConfig.maxPerOwner();
+        return most > 0 && HusbandryOwners.keys(animal, owners).stream().anyMatch(key -> record.getRobbed(key) >= most);
+    }
+
+    /** A mage leading off an animal the stone would refuse for its owner hears so before the long way down. */
+    static void onLeash(Player player, Entity animal) {
+        BloodRecord record = BloodRecords.get(AltarService.currentCharacter(player));
+        if (record == null || record.getStage() != BloodStage.ANIMAL || !AnimalConfig.isSpecies(animal.getType())
+                || record.hasSpecies(speciesKey(animal))) {
+            return;
+        }
+        List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
+        if (owners.stream().noneMatch(owner -> owner.account().equals(player.getUniqueId()))
+                && robbedEnough(record, animal.getUniqueId(), owners)) {
+            WhisperService.tell(player, "blood.animal.bind.same_owner");
+        }
     }
 
     static String speciesKey(Entity animal) {
@@ -299,6 +325,9 @@ public final class AnimalRiteService {
             return;
         }
         record.addSpecies(speciesKey(animal));
+        if (bound.stolen()) {
+            HusbandryOwners.keys(animal.getUniqueId(), bound.owners()).forEach(record::addRobbed);
+        }
         record.setLastAnimalAt(clock.getAsLong());
         boolean done = record.getSpecies().size() >= AnimalConfig.speciesRequired();
         if (done) {
@@ -316,7 +345,12 @@ public final class AnimalRiteService {
             BloodFx.play("blood_knife_given", center, mage);
         }
         if (bound.stolen()) {
-            StolenClues.leave(animal, bound.owners(), center);
+            if (HusbandryOwners.missed(animal.getUniqueId())) {
+                // Its keepers were told when it was led off; a second word would set this theft apart.
+                StolenClues.forget(animal);
+            } else {
+                StolenClues.leave(animal, bound.owners(), center);
+            }
         }
         WhisperService.tell(mage, done ? "blood.animal.complete" : "blood.animal.accepted");
         Magic.plugin.getLogger().info("[Magic] Character " + bound.character() + " sacrificed a "

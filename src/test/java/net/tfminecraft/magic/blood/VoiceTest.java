@@ -57,7 +57,7 @@ class VoiceTest {
     assertEquals(List.of("#808080"), VoiceColours.at(List.of("#000000"), List.of("#ffffff"), 0.5));
     // A voice with only end colours still speaks in colour.
     assertTrue(new WhisperConfig.Voice("", "", 1f, java.util.Map.of(), List.of(), List.of("#ff0000"),
-        java.util.Map.of()).coloured());
+        java.util.Map.of(), List.of()).coloured());
     String line = VoiceColours.gradient("a b", List.of("#ff0000", "#0000ff"), "§o");
     assertTrue(line.startsWith(ChatColor.of("#ff0000") + "§oa "));
     assertTrue(line.endsWith(ChatColor.of("#0000ff") + "§ob"));
@@ -98,6 +98,7 @@ class VoiceTest {
   void animalLinesFollowTheKindsAndBothVoicesSpeak() {
     PlayerMock mage = fx.player("mage");
     BloodRecord record = fx.record("mage", BloodStage.ANIMAL);
+    BloodAltars.add(BloodAltar.create(record.getCharacterId(), "o", fx.pocket(0, 10, 0), 0f, 1L));
     List<String> self = WhisperConfig.voice(WhisperConfig.Speaker.SELF).lines(BloodStage.ANIMAL);
     List<String> god = WhisperConfig.voice(WhisperConfig.Speaker.GOD).lines(BloodStage.ANIMAL);
     WhisperService.random = new Random() {

@@ -680,4 +680,53 @@ class AnimalRiteTest {
     assertFalse(AnimalRiteService.canStealLeashed(mage, stolenSheep));
     BloodConfig.setEnabled(true);
   }
+
+  void sacrifice(LivingEntity animal) {
+    now.addAndGet(AnimalConfig.cooldownMillis());
+    assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, animal));
+    cut(animal);
+    bleedOut();
+    assertEquals("blood.animal.accepted", mage.nextMessage());
+  }
+
+  @Test
+  void onePlayerOrGuildGivesAtMostTwoAnimals() {
+    UUID farmer = UUID.randomUUID();
+    sacrifice(animal(Cow.class, farmer));
+    sacrifice(animal(Pig.class, farmer));
+    now.addAndGet(AnimalConfig.cooldownMillis());
+    Sheep third = animal(Sheep.class, farmer);
+    assertEquals(AnimalRiteService.Bind.SAME_OWNER, AnimalRiteService.bind(mage, third));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, third));
+    AnimalRiteService.onLeash(mage, third);
+    assertEquals("blood.animal.bind.same_owner", mage.nextMessage());
+    AnimalRiteService.onLeash(mage, animal(Cow.class, farmer));
+    AnimalRiteService.onLeash(mage, animal(Sheep.class, mage.getUniqueId()));
+    AnimalRiteService.onLeash(fx.player("bystander"), third);
+    assertNull(mage.nextMessage());
+
+    // A guild's animals count for the guild, whoever is listed on them.
+    UUID guild = UUID.randomUUID();
+    Sheep shared = animal(Sheep.class, farmer);
+    FakeHusbandry.GUILDS.put(shared.getUniqueId(), guild);
+    AnimalRiteService.onLeash(mage, shared);
+    assertNull(mage.nextMessage());
+    sacrifice(shared);
+    assertEquals(1, record.getRobbed("guild:" + guild));
+    assertEquals(2, record.getRobbed(farmer.toString()));
+  }
+
+  @Test
+  void keepersAlreadyToldOfTheTheftHearNothingMore() {
+    UUID farmer = UUID.randomUUID();
+    Cow cow = animal(Cow.class, farmer);
+    FakeHusbandry.LED_AWAY.add(cow.getUniqueId());
+    StolenClues.leashed(cow);
+    long before = fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).size();
+    sacrifice(cow);
+    assertEquals(before, fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).stream()
+        .filter(display -> !display.getPersistentDataContainer().has(StolenClues.traceKey())).count());
+    assertTrue(fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).stream()
+        .noneMatch(display -> display.getPersistentDataContainer().has(StolenClues.traceKey())));
+  }
 }

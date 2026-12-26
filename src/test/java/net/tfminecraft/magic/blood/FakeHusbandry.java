@@ -9,7 +9,18 @@ import java.util.UUID;
 public final class FakeHusbandry {
   public static final Map<UUID, List<Owner>> OWNERS = new HashMap<>();
 
+  public static final Map<UUID, UUID> GUILDS = new HashMap<>();
+  public static final java.util.Set<UUID> LED_AWAY = new java.util.HashSet<>();
+
   private FakeHusbandry() {}
+
+  public static UUID guildOf(UUID animal) {
+    return GUILDS.get(animal);
+  }
+
+  public static boolean isLedAway(UUID animal) {
+    return LED_AWAY.contains(animal);
+  }
 
   public static List<Owner> listOwners(UUID animal) {
     return OWNERS.getOrDefault(animal, List.of());
@@ -50,5 +61,7 @@ public final class FakeHusbandry {
   static void restore() {
     HusbandryOwners.serviceClass = "net.tfminecraft.cooking.husbandry.HusbandryOwnershipService";
     OWNERS.clear();
+    GUILDS.clear();
+    LED_AWAY.clear();
   }
 }
