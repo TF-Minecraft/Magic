@@ -112,10 +112,7 @@ public final class AltarPedestals {
         return altar.getPedestals().stream().map(id -> find(placed, id)).filter(Objects::nonNull).toList();
     }
 
-    /**
-     * The barrier blocks of the pieces that stand on these spots, or of those that do not. A block that
-     * other furniture shares or stands on is left out, since that would go along with the piece.
-     */
+    /** The barrier blocks of the pieces that stand on these spots, or of those that do not. */
     static Set<Block> barriers(List<Furniture> pieces, List<Block> spots, boolean there) {
         Set<Block> out = new HashSet<>();
         for (Furniture piece : pieces) {
@@ -123,14 +120,22 @@ public final class AltarPedestals {
                 out.addAll(piece.getBarrierBlocks());
             }
         }
-        if (!there && !out.isEmpty()) {
-            for (Furniture other : manager().getPlacedFurniture().values()) {
-                if (!pieces.contains(other)) {
-                    out.removeIf(block -> other.isOriginBlock(block) || other.getBarrierBlocks().contains(block));
-                }
-            }
-        }
         return out;
+    }
+
+    /**
+     * One of these pedestals' barrier blocks that other furniture shares or stands on, or null: that
+     * furniture would go along with the pedestal, whatever is in the block by now.
+     */
+    static Block shared(List<Furniture> pieces, Set<Block> barriers) {
+        if (barriers.isEmpty()) {
+            return null;
+        }
+        List<Furniture> others = manager().getPlacedFurniture().values().stream()
+                .filter(each -> !pieces.contains(each)).toList();
+        return barriers.stream().filter(block -> others.stream()
+                .anyMatch(other -> other.isOriginBlock(block) || other.getBarrierBlocks().contains(block)))
+                .findFirst().orElse(null);
     }
 
     /** The ring's offsets, the same as the meditation circle's. */

@@ -158,6 +158,10 @@ public final class AltarRoom {
         List<Block> stands = ChamberShape.stands(frame).stream().map(ChamberShape.Stand::block).toList();
         Set<Block> staying = AltarPedestals.barriers(pedestals, stands, true);
         Set<Block> going = AltarPedestals.barriers(pedestals, stands, false);
+        Block shared = AltarPedestals.shared(pedestals, going);
+        if (shared != null) {
+            return Plan.refused(Verdict.FIXTURE, shared);
+        }
         Random random = new Random(target.getX() * 341873128712L + target.getY() * 132897987541L + target.getZ());
         List<Block> carve = new ArrayList<>();
         Map<Block, BlockData> lay = new LinkedHashMap<>();

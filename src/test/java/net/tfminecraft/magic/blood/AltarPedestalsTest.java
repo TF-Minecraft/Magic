@@ -517,6 +517,10 @@ class AltarPedestalsTest {
     lamp.setOriginBlock(shared.getRelative(0, -1, 1).getLocation(), BlockFace.UP);
     lamp.addBarrierBlock(shared);
     assertEquals(shared, AltarService.rebuild(altar).cause());
+    // Also when something that could make way has taken the barrier's place.
+    shared.setType(Material.STONE);
+    assertEquals(shared, AltarService.rebuild(altar).cause());
+    assertEquals(Material.STONE, shared.getType());
     placed.remove(lamp.getEntityId());
     assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
     assertEquals(8, altar.getPedestals().size());
