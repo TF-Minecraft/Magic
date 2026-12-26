@@ -69,6 +69,10 @@ voices:
         - "Look in your pack. I have left you something. Heavy, yes, but you will carry it. You have always carried more than they knew."
       # By kinds given: the lines under the highest number reached.
       animal:
+        # Said instead of the tiers below until the stone is laid: where it wants to lie.
+        unplaced:
+          - "You still carry it, child. Take it down where no daylight reaches, and set it on bare rock. It will carve its own chamber."
+          - "Leave yourself a way out, child. A passage as tall as you are. The stone does not open what it has closed."
         0:
           - "The stone is thirsty, child. Can you not hear it?"
           - "Do not be afraid of the knife. Be afraid of a life where nothing ever bled for you."
@@ -111,6 +115,8 @@ voices:
     pitch: 1.2
     lines:
       animal:
+        unplaced:
+          - "It's still in my pack. It wants to be deep, away from the light, away from anyone's land."
         0:
           - "What am I doing down here? It's only a stone. Only a voice."
           - "I could still throw the knife in the river. Nobody would ever know."

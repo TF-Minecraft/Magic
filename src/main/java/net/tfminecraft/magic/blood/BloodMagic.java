@@ -142,6 +142,7 @@ public final class BloodMagic {
         AltarPedestals.clear();
         QuestionService.clear();
         AltarCandles.stop();
+        AltarOutline.clear();
         WhisperService.clear();
         BloodRecords.clear();
         BloodAltars.clear();

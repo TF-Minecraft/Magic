@@ -31,7 +31,7 @@ class BloodDomainTest {
   @Test
   void recordNormalizesBrokenFieldsAndKnowsWhenItIsEmpty() throws Exception {
     BloodRecord record = new BloodRecord();
-    for (String field : new String[] {"stage", "path", "species", "sacrifices", "finalTargets"}) {
+    for (String field : new String[] {"stage", "path", "species", "robbed", "sacrifices", "finalTargets"}) {
       var f = BloodRecord.class.getDeclaredField(field);
       f.setAccessible(true);
       f.set(record, null);
@@ -50,6 +50,17 @@ class BloodDomainTest {
     assertEquals(BloodStage.NONE, record.getStage());
     assertEquals(BloodPath.NONE, record.getPath());
     assertTrue(record.getSpecies().isEmpty());
+    assertEquals(0, record.getRobbed("a"));
+    var robbed = BloodRecord.class.getDeclaredField("robbed");
+    robbed.setAccessible(true);
+    var counts = new java.util.HashMap<String, Integer>();
+    counts.put("a", null);
+    counts.put("b", 0);
+    counts.put("c", 1);
+    robbed.set(record, counts);
+    record.normalize();
+    assertEquals(java.util.Map.of("c", 1), counts);
+    counts.clear();
     assertEquals(0, record.getWhisper());
     assertEquals(0, record.getWhisperLine());
     assertEquals(0, record.getOwnAnimalWhisper(0));

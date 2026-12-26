@@ -1,8 +1,11 @@
 package net.tfminecraft.magic.blood;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -24,6 +27,14 @@ import net.tfminecraft.tlibs.character.Characters;
 /** Placing, refreshing and purifying altars. */
 public final class AltarService {
 
+    private static final String REFUSED = "blood.altar.place.";
+    private static final long REFUSAL_LOG_MILLIS = 30_000L;
+
+    private record Refusal(String reason, long at) {}
+
+    private static final Map<UUID, Refusal> LAST_REFUSAL = new HashMap<>();
+    static LongSupplier refusalClock = System::currentTimeMillis;
+
     private AltarService() {}
 
     /** The id of the player's current character, or null without one. */
@@ -37,6 +48,35 @@ public final class AltarService {
      * Returns the message path that tells the player the outcome.
      */
     public static String place(Player player, ItemStack hand, Block target) {
+        String outcome = attempt(player, hand, target);
+        if (outcome.startsWith(REFUSED)) {
+            logRefusal(player, target, outcome.substring(REFUSED.length()));
+        } else {
+            LAST_REFUSAL.remove(player.getUniqueId());
+            AltarOutline.hide(player.getUniqueId());
+        }
+        return outcome;
+    }
+
+    /** Where mages get stuck, for staff: once per reason and half minute, as a held click repeats it. */
+    private static void logRefusal(Player player, Block target, String reason) {
+        long now = refusalClock.getAsLong();
+        Refusal last = LAST_REFUSAL.get(player.getUniqueId());
+        if (last != null && last.reason().equals(reason) && now - last.at() < REFUSAL_LOG_MILLIS) {
+            return;
+        }
+        LAST_REFUSAL.put(player.getUniqueId(), new Refusal(reason, now));
+        Magic.plugin.getLogger().info("[Magic] Blood altar refused (" + reason + ") for " + player.getName()
+                + " at " + target.getWorld().getName() + " " + target.getX() + " " + target.getY() + " " + target.getZ());
+    }
+
+    /** Forgets a player who left. */
+    static void forget(UUID player) {
+        LAST_REFUSAL.remove(player);
+        AltarOutline.hide(player);
+    }
+
+    private static String attempt(Player player, ItemStack hand, Block target) {
         if (!BloodConfig.isEnabled()) {
             return "blood.altar.inert";
         }
@@ -53,7 +93,7 @@ public final class AltarService {
         }
         AltarPlacement.Result result = AltarPlacement.check(target);
         if (result != AltarPlacement.Result.OK) {
-            return "blood.altar.place." + result.name().toLowerCase(Locale.ROOT);
+            return REFUSED + result.name().toLowerCase(Locale.ROOT);
         }
         // Claims, factions and other protections get their say, and loggers see the altar block placed.
         BlockPlaceEvent probe = new BlockPlaceEvent(target, target.getState(), target.getRelative(BlockFace.DOWN),
@@ -65,7 +105,9 @@ public final class AltarService {
         // The altar is the middle of a meditation circle: its room is shaped to hold the pedestals.
         AltarRoom.Plan room = AltarRoom.plan(target, player.getLocation().getBlock().getRelative(BlockFace.DOWN));
         if (room.verdict() != AltarRoom.Verdict.OK) {
-            return "blood.altar.place.room_" + room.verdict().name().toLowerCase(Locale.ROOT);
+            AltarOutline.show(player, target, room.cause());
+            return room.verdict() == AltarRoom.Verdict.REGION ? "blood.altar.place.region"
+                    : REFUSED + "room_" + room.verdict().name().toLowerCase(Locale.ROOT);
         }
         // The chamber reaches past the altar's block: claims and installations at its corners get their say too.
         for (Block corner : AltarRoom.corners(target)) {

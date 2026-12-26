@@ -20,6 +20,8 @@ public final class BloodRecord {
     private int whisperLine;
     /** Animal species already sacrificed, lower-case entity type keys. */
     private List<String> species = new ArrayList<>();
+    /** Sacrificed animals by whose they were: account ids, or guild:id for a guild's. */
+    private Map<String, Integer> robbed = new HashMap<>();
     private long lastAnimalAt;
     private String altarId;
     private int huntPoints;
@@ -81,6 +83,10 @@ public final class BloodRecord {
         if (species == null) {
             species = new ArrayList<>();
         }
+        if (robbed == null) {
+            robbed = new HashMap<>();
+        }
+        robbed.values().removeIf(count -> count == null || count <= 0);
         if (sacrifices == null) {
             sacrifices = new ArrayList<>();
         }
@@ -200,6 +206,15 @@ public final class BloodRecord {
         if (key != null && !hasSpecies(key)) {
             species.add(key.toLowerCase(Locale.ROOT));
         }
+    }
+
+    /** How many animals of this owner were sacrificed. */
+    public int getRobbed(String owner) {
+        return robbed.getOrDefault(owner, 0);
+    }
+
+    public void addRobbed(String owner) {
+        robbed.merge(owner, 1, Integer::sum);
     }
 
     public long getLastAnimalAt() {

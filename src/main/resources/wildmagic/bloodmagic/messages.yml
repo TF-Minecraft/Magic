@@ -62,10 +62,19 @@ blood:
 
       sky: "#8c8c8c§oNot under the open sky. It must never see the sun"
 
+      daylight: "#8c8c8c§oDaylight still finds its way here. Go deeper, or close the way behind you"
+
       shallow: "#8c8c8c§oNot deep enough. Take it further down, under more rock"
 
+      hollow: "#8c8c8c§oThere is only empty air above. Carry it aside, under solid rock"
+
       room_too_much: "#8c8c8c§oThe stone wants a chamber of its own: open floor {size} by {size}, {height} high, with it in the middle. Too much rock is in the way here"
-      room_blocked: "#8c8c8c§oThe stone wants a chamber of its own, {size} by {size} and {height} high, but something here will not make way: water, a chest, another stone, or claimed ground"
+      # The chamber's edges glow for the mage after each of these, with the block in the way.
+      room_liquid: "#8c8c8c§oWater or fire runs too close. The stone will not share its chamber"
+      room_fixture: "#8c8c8c§oSomething here will not make way. Clear out what was built or stored here"
+      room_bedrock: "#8c8c8c§oThe rock down here will not yield, not even to the stone. Carry it a little higher"
+      room_altar: "#8c8c8c§oAnother stone already sleeps here. Carry this one elsewhere"
+      room_daylight: "#8c8c8c§oDaylight would fall straight into its chamber. Close the way above first"
       room_shallow: "#8c8c8c§oCarving its chamber here would open the rock to the sky. Go deeper"
       room_sealed: "#8c8c8c§oOnce laid, its chamber cannot be changed. Leave it a way out first: an opening two blocks high in a wall"
       region: "#8c8c8c§oThis ground is claimed and watched. Find somewhere forgotten"
@@ -88,6 +97,8 @@ blood:
       known: "{god}I have tasted that kind already, child. Bring me another"
 
       cooldown: "{god}Not yet, child. The stone is still drinking the last one"
+
+      same_owner: "{god}Not that pen again, child. They have given enough"
 
       not_stolen: "{god}Not that one. A gift that costs nothing is no gift. Take what others keep"
 

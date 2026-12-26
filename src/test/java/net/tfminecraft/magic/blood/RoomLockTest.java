@@ -122,32 +122,32 @@ class RoomLockTest {
     Block door = fx.world.getBlockAt(5, 10, 0);
     door.setType(Material.AIR);
     fx.world.getBlockAt(6, 10, 0).setType(Material.WATER);
-    assertEquals(AltarRoom.Verdict.BLOCKED, AltarRoom.plan(target, null).verdict());
+    assertEquals(AltarRoom.Verdict.LIQUID, AltarRoom.plan(target, null).verdict());
     fx.world.getBlockAt(6, 10, 0).setType(Material.STONE);
     assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, null).verdict());
     fx.world.getBlockAt(-5, 11, 2).setType(Material.LAVA);
-    assertEquals(AltarRoom.Verdict.BLOCKED, AltarRoom.plan(target, null).verdict());
+    assertEquals(AltarRoom.Verdict.LIQUID, AltarRoom.plan(target, null).verdict());
     fx.world.getBlockAt(-5, 11, 2).setType(Material.STONE);
 
     BloodAltar rival = BloodAltar.create("r", "o", fx.pocket(30, 10, 30), 0f, 1L);
     rival.getCorrupted().add(new BloodAltar.CorruptedBlock(0, 13, 0, "minecraft:stone", "NETHERRACK"));
     BloodAltars.add(rival);
     fx.world.getBlockAt(0, 13, 0).setType(Material.NETHERRACK);
-    assertEquals(AltarRoom.Verdict.BLOCKED, AltarRoom.plan(target, null).verdict());
+    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, null).verdict());
     fx.world.getBlockAt(0, 13, 0).setType(Material.STONE);
     BloodAltars.remove(rival);
     BloodAltars.add(BloodAltar.create("r2", "o", fx.world.getBlockAt(-5, 10, -5), 0f, 1L));
-    assertEquals(AltarRoom.Verdict.BLOCKED, AltarRoom.plan(target, null).verdict());
+    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, null).verdict());
     BloodAltars.clear();
     BloodAltars.init(new BloodStore(temp.resolve("b2").toFile(), fx.logger));
 
     // A floor hole holding something that must not move.
     Block portal = fx.world.getBlockAt(1, 9, 1);
     portal.setType(Material.END_PORTAL);
-    assertEquals(AltarRoom.Verdict.BLOCKED, AltarRoom.plan(target, null).verdict());
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarRoom.plan(target, null).verdict());
     portal.setType(Material.STONE);
     AltarRegions.setQuery(location -> location.getBlockX() == -5 ? List.of("claim") : List.of());
-    assertEquals(AltarRoom.Verdict.BLOCKED, AltarRoom.plan(target, null).verdict());
+    assertEquals(AltarRoom.Verdict.REGION, AltarRoom.plan(target, null).verdict());
   }
 
   @Test

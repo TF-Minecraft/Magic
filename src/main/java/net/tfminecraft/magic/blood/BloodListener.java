@@ -228,6 +228,7 @@ public final class BloodListener implements Listener {
         // Nothing is remembered while the path is off (the minute tick that forgets old leads doesn't run then).
         if (BloodConfig.isEnabled()) {
             StolenClues.leashed(event.getEntity());
+            AnimalRiteService.onLeash(event.getPlayer(), event.getEntity());
         }
     }
 
@@ -406,6 +407,7 @@ public final class BloodListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         CharacterRiteService.onQuit(event.getPlayer());
         WhisperService.forget(event.getPlayer().getUniqueId());
+        AltarService.forget(event.getPlayer().getUniqueId());
         AnimalRiteService.releaseFor(event.getPlayer().getUniqueId());
         QuestionService.forget(event.getPlayer().getUniqueId());
         CarryService.drop(event.getPlayer().getUniqueId());

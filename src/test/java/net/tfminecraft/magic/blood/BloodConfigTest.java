@@ -66,7 +66,10 @@ class BloodConfigTest {
     assertTrue(BloodConfig.worldAllowed("anything"));
     assertTrue(BloodConfig.requireUnderground());
     assertEquals(3, BloodConfig.minCover());
-    assertEquals(48, BloodConfig.coverScanHeight());
+    assertEquals(400, BloodConfig.coverScanHeight());
+    assertEquals(12, BloodConfig.shaftColumns());
+    assertEquals(330, BloodConfig.roomMaxChanges());
+    assertEquals(2, AnimalConfig.maxPerOwner());
     assertTrue(BloodConfig.denyRegions());
     assertFalse(BloodConfig.regionAllowed("spawn"));
     assertEquals(10, BloodConfig.purifyCheckMinutes());

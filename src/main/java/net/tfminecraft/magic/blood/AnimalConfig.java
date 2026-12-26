@@ -18,6 +18,7 @@ public final class AnimalConfig {
     private static int bindSeconds;
     private static boolean requireStolen;
     private static boolean clearDrops;
+    private static int maxPerOwner;
     private static Set<EntityType> species;
     private static String traceModel;
     private static long traceMillis;
@@ -41,6 +42,7 @@ public final class AnimalConfig {
         bindRange = 4;
         bindSeconds = 20;
         requireStolen = true;
+        maxPerOwner = 2;
         clearDrops = true;
         species = Set.of();
         traceModel = "v.redstone";
@@ -65,6 +67,7 @@ public final class AnimalConfig {
         bindSeconds = Math.max(1, section.getInt("bind_seconds", 20));
         requireStolen = section.getBoolean("require_stolen", true);
         clearDrops = section.getBoolean("clear_drops", true);
+        maxPerOwner = Math.max(0, section.getInt("max_per_owner", 2));
         Set<EntityType> types = new HashSet<>();
         for (String raw : section.getStringList("species")) {
             try {
@@ -118,6 +121,11 @@ public final class AnimalConfig {
     /** Seconds into the bleeding when its heart beats, slowing toward the end. */
     public static Set<Integer> heartbeats() {
         return heartbeats;
+    }
+
+    /** How many of the sacrifices may come from one player or guild; 0 for no limit. */
+    public static int maxPerOwner() {
+        return maxPerOwner;
     }
 
     public static int speciesRequired() {
