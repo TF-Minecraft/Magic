@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -93,26 +94,14 @@ public final class AltarPedestals {
     }
 
     /** Whether the piece stands where the altar's pedestals stand now (see {@link #spots}). */
-    private static boolean placed(BloodAltar altar, Furniture furniture) {
-        return offset(altar, furniture, spots(altar).stream().map(spot -> new int[] {spot.x(), spot.z()}).toList());
-    }
-
-    /** Whether the piece stands on the altar's floor at one of these offsets from it. */
-    private static boolean offset(BloodAltar altar, Furniture furniture, List<int[]> offsets) {
-        Location floor = furniture.getOriginBlockLocation().orElse(null);
-        if (floor == null || !altar.getWorld().equals(floor.getWorld().getName())
-                || floor.getBlockY() != altar.getY() - 1) {
-            return false;
-        }
-        int x = floor.getBlockX() - altar.getX();
-        int z = floor.getBlockZ() - altar.getZ();
-        return offsets.stream().anyMatch(each -> each[0] == x && each[1] == z);
+    private static boolean placed(BloodAltar altar, Block center, Furniture piece) {
+        return spots(altar).stream().anyMatch(spot -> piece.isOriginBlock(center.getRelative(spot.x(), -1, spot.z())));
     }
 
     /**
      * The altar's pedestals as they stand, for a rebuild; its chunks must be loaded. One whose furniture
-     * was given a new id is known by its place, but only while as many are missing: otherwise some of
-     * them may be the mage's own. Null when InteractibleFurniture cannot tell.
+     * was given a new id is not among them: it may as well be somebody's own, so its barrier block
+     * refuses the rebuild and staff decide. Null when InteractibleFurniture cannot tell.
      */
     static List<Furniture> standing(BloodAltar altar) {
         FurnitureManager manager = manager();
@@ -120,30 +109,25 @@ public final class AltarPedestals {
             return altar.getPedestals().isEmpty() ? List.of() : null;
         }
         Map<UUID, Furniture> placed = manager.getPlacedFurniture();
-        List<Furniture> out = new ArrayList<>();
-        for (String id : altar.getPedestals()) {
-            Furniture furniture = find(placed, id);
-            if (furniture != null) {
-                out.add(furniture);
-            }
-        }
-        int missing = altar.getPedestals().size() - out.size();
-        List<Furniture> others = missing == 0 ? List.of() : placed.values().stream()
-                .filter(each -> MeditationCache.pedestalId.equals(each.getId()) && !each.isCarried() && !bound(each)
-                        && (placed(altar, each) || offset(altar, each, List.of(ring()))))
-                .toList();
-        if (others.size() <= missing) {
-            out.addAll(others);
-        }
-        return out;
+        return altar.getPedestals().stream().map(id -> find(placed, id)).filter(Objects::nonNull).toList();
     }
 
-    /** The barrier blocks of the pieces that stand on these spots, or of those that do not. */
+    /**
+     * The barrier blocks of the pieces that stand on these spots, or of those that do not. A block that
+     * other furniture shares or stands on is left out, since that would go along with the piece.
+     */
     static Set<Block> barriers(List<Furniture> pieces, List<Block> spots, boolean there) {
         Set<Block> out = new HashSet<>();
         for (Furniture piece : pieces) {
             if (spots.stream().anyMatch(spot -> piece.isOriginBlock(spot.getRelative(BlockFace.DOWN))) == there) {
                 out.addAll(piece.getBarrierBlocks());
+            }
+        }
+        if (!there && !out.isEmpty()) {
+            for (Furniture other : manager().getPlacedFurniture().values()) {
+                if (!pieces.contains(other)) {
+                    out.removeIf(block -> other.isOriginBlock(block) || other.getBarrierBlocks().contains(block));
+                }
             }
         }
         return out;
@@ -290,7 +274,7 @@ public final class AltarPedestals {
         standing.forEach(piece -> ids.add(piece.getEntityId().toString()));
         place(altar, center);
         BloodAltars.save();
-        List<Furniture> old = standing.stream().filter(piece -> !placed(altar, piece)).toList();
+        List<Furniture> old = standing.stream().filter(piece -> !placed(altar, center, piece)).toList();
         List<String> now = new ArrayList<>(ids);
         old.forEach(piece -> now.remove(piece.getEntityId().toString()));
         for (Furniture piece : old) {

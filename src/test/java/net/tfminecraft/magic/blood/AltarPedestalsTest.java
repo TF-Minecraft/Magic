@@ -422,14 +422,14 @@ class AltarPedestalsTest {
     BloodAltars.add(altar);
     Furniture filled = stands(4, 10, 0, gem);
     Furniture bare = stands(-4, 10, 0, null);
-    // This one was given a new id when it loaded; another has been gone for long.
-    Furniture renamed = stands(3, 10, 3, new ItemStack(Material.EMERALD));
-    altar.getPedestals().addAll(List.of(id(filled), id(bare), UUID.randomUUID().toString(), UUID.randomUUID().toString()));
+    Furniture other = stands(3, 10, 3, new ItemStack(Material.EMERALD));
+    // The last has been gone for long.
+    altar.getPedestals().addAll(List.of(id(filled), id(bare), id(other), UUID.randomUUID().toString()));
 
     assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
     assertEquals(BlockFace.EAST, altar.getGate());
     assertEquals(8, altar.getPedestals().size());
-    assertEquals(8, placed.size(), "the old ones are gone, the renamed one too");
+    assertEquals(8, placed.size(), "the old ones are gone");
     assertEquals(java.util.Set.of(gem, new ItemStack(Material.EMERALD)), java.util.Set.copyOf(held.values()));
     assertTrue(dropped().isEmpty());
     assertTrue(AltarPedestals.leftovers().isEmpty());
@@ -493,33 +493,33 @@ class AltarPedestalsTest {
   }
 
   @Test
-  void onlyAsManyAsAreMissingAreKnownByTheirPlace() {
+  void furnitureItDoesNotKnowOrThatHoldsOnToAPedestalIsLeftAlone() {
     type();
-    BloodAltar altar = BloodAltar.create("a", "o", fx.room(0, 10, 0), 0f, 1L);
+    live();
+    BloodAltar altar = BloodAltar.create("a", "o", fx.room(0, 10, 0), 90f, 1L);
     BloodAltars.add(altar);
     Furniture known = stands(4, 10, 0, null);
-    Furniture ring = stands(-4, 10, 0, null);
-    altar.getPedestals().add(id(known));
-    assertEquals(List.of(known), AltarPedestals.standing(altar), "none is missing: the other is somebody's own");
-    altar.getPedestals().add(UUID.randomUUID().toString());
-    // Not these: another kind, one carried, one elsewhere, one above, one in another world, one afloat.
-    Furniture chair = stands(0, 10, 4, null);
-    when(chair.getId()).thenReturn("chair");
-    Furniture carried = stands(0, 10, -4, null);
-    when(carried.isCarried()).thenReturn(true);
-    stands(2, 10, 2, null);
-    stands(3, 11, 3, null);
-    Furniture far = stands(3, 10, 3, null);
-    Location there = new Location(new org.mockbukkit.mockbukkit.world.WorldMock(), 3, 9, 3);
-    when(far.getOriginBlockLocation()).thenReturn(java.util.Optional.of(there));
-    Furniture afloat = stands(-3, 10, -3, null);
-    when(afloat.getOriginBlockLocation()).thenReturn(java.util.Optional.empty());
-    assertEquals(List.of(known, ring), AltarPedestals.standing(altar));
-    altar.setGate(BlockFace.EAST);
-    Furniture wall = stands(4, 10, 5, null);
-    assertEquals(List.of(known), AltarPedestals.standing(altar), "two for one missing: which is not known");
-    altar.getPedestals().add(UUID.randomUUID().toString());
-    assertEquals(java.util.Set.of(known, ring, wall), java.util.Set.copyOf(AltarPedestals.standing(altar)));
+    altar.getPedestals().addAll(List.of(id(known), UUID.randomUUID().toString()));
+    // Somebody's own, or one of its own under a new id: nobody can tell.
+    Furniture stranger = stands(-4, 10, 0, new ItemStack(Material.DIAMOND));
+    assertEquals(List.of(known), AltarPedestals.standing(altar));
+    AltarRoom.Plan refused = AltarService.rebuild(altar);
+    assertEquals(AltarRoom.Verdict.FIXTURE, refused.verdict());
+    assertEquals(fx.world.getBlockAt(-4, 10, 0), refused.cause());
+    assertEquals(2, altar.getPedestals().size());
+    placed.remove(stranger.getEntityId());
+    fx.world.getBlockAt(-4, 10, 0).setType(Material.AIR);
+    // A piece set on the pedestal, or in its barrier block, would go along with it.
+    Block shared = fx.world.getBlockAt(4, 10, 0);
+    Furniture lamp = new Furniture("lamp", shared.getLocation(), UUID.randomUUID(), shared.getLocation(), BlockFace.UP);
+    placed.put(lamp.getEntityId(), lamp);
+    assertEquals(shared, AltarService.rebuild(altar).cause());
+    lamp.setOriginBlock(shared.getRelative(0, -1, 1).getLocation(), BlockFace.UP);
+    lamp.addBarrierBlock(shared);
+    assertEquals(shared, AltarService.rebuild(altar).cause());
+    placed.remove(lamp.getEntityId());
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(8, altar.getPedestals().size());
 
     when(plugin.getFurnitureManager()).thenReturn(null);
     assertNull(AltarPedestals.standing(altar));
