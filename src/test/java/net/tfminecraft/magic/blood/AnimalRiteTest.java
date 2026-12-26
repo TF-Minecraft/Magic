@@ -356,6 +356,7 @@ class AnimalRiteTest {
     assertTrue(record.hasSpecies("cow"));
     assertEquals(now.get(), record.getLastAnimalAt());
     assertEquals("blood.animal.accepted", mage.nextMessage());
+    assertEquals("blood.animal.thirst", mage.nextMessage());
     assertTrue(cow.getPersistentDataContainer().has(AnimalRiteService.drainedKey()));
     EntityDeathEvent event = death(cow, null);
     AnimalRiteService.onDeath(event);
@@ -687,6 +688,17 @@ class AnimalRiteTest {
     cut(animal);
     bleedOut();
     assertEquals("blood.animal.accepted", mage.nextMessage());
+    if (AnimalConfig.cooldownMillis() > 0) {
+      assertEquals("blood.animal.thirst", mage.nextMessage());
+    }
+  }
+
+  @Test
+  void aStoneThatNeverRestsSaysNothingOfWaiting() throws Exception {
+    Files.writeString(temp.resolve("quick.yml"), "enabled: true\nanimal:\n  cooldown_hours: 0\n  species: [COW]\n");
+    assertTrue(BloodConfig.load(temp.resolve("quick.yml").toFile(), fx.logger));
+    sacrifice(animal(Cow.class, UUID.randomUUID()));
+    assertNull(mage.nextMessage());
   }
 
   @Test

@@ -336,6 +336,75 @@ class AltarPedestalsTest {
   }
 
   @Test
+  void inAChamberTheyStandInItsWallsFacingTheRoom() {
+    fx.open(-5, 10, -5, 5, 12, 5);
+    Block center = fx.world.getBlockAt(0, 10, 0);
+    BloodAltar altar = BloodAltar.create(BloodFixture.id("mage"), "o", center, 0f, 1L);
+    altar.setGate(BlockFace.EAST);
+    java.util.Set<String> seen = new java.util.HashSet<>();
+    placement.when(() -> FurniturePlacementHandler.spawnDisplayEntity(any(), any(), anyFloat(), any())).thenAnswer(i -> {
+      Location at = i.getArgument(1, Location.class);
+      seen.add(at.getBlockX() + " " + at.getBlockZ() + " " + Math.round(i.getArgument(2, Float.class)));
+      return fx.world.spawn(at, ItemDisplay.class);
+    });
+    seen.clear();
+    assertEquals(8, AltarPedestals.place(altar, center));
+    assertEquals(java.util.Set.of("4 5 180", "0 5 180", "-4 5 180", "-5 2 90", "-5 -2 90", "-4 -5 0", "0 -5 0", "4 -5 0"), seen);
+    assertTrue(AltarPedestals.spot(altar, fx.world.getBlockAt(-5, 10, 2)));
+    assertTrue(AltarPedestals.spot(altar, fx.world.getBlockAt(3, 10, 3)), "where they stood without a chamber");
+    assertFalse(AltarPedestals.spot(altar, fx.world.getBlockAt(-5, 10, 0)));
+    assertFalse(AltarPedestals.spot(altar, fx.world.getBlockAt(4, 10, 1)));
+    assertFalse(AltarPedestals.spot(altar, fx.world.getBlockAt(5, 10, 0)));
+  }
+
+  @Test
+  void whatStandsOnThemIsKeptWhileTheyAreSetOutAnew() {
+    var slot = mock(net.tfminecraft.interactiblefurniture.furniture.SlotDefinition.class);
+    when(slot.getId()).thenReturn("item");
+    FurnitureType type = mock(FurnitureType.class);
+    when(type.getSlots()).thenReturn(Map.of("item", slot));
+    BloodAltar altar = BloodAltar.create("a", "o", fx.pocket(0, 10, 0), 0f, 1L);
+    altar.getPedestals().add(UUID.randomUUID().toString());
+    pedestal(altar, null, true, null);
+    pedestal(altar, type, true, null);
+    pedestal(altar, type, true, showing(null, null));
+    Furniture first = pedestal(altar, type, true, showing(new ItemStack(Material.DIAMOND, 3), null));
+    Furniture second = pedestal(altar, type, true, showing(new ItemStack(Material.EMERALD), null));
+
+    List<ItemStack> kept = AltarPedestals.lift(altar);
+    assertEquals(List.of(new ItemStack(Material.DIAMOND, 3), new ItemStack(Material.EMERALD)), kept);
+    // Taken off before the pedestal goes, so nothing drops as well.
+    var order = org.mockito.Mockito.inOrder(first, second, manager);
+    order.verify(first).removeActiveSlot("item");
+    order.verify(second).removeActiveSlot("item");
+    order.verify(manager).removePlugin(first);
+    order.verify(manager).removePlugin(second);
+    assertTrue(altar.getPedestals().isEmpty());
+
+    // One free pedestal: the first goes on it, the other is left before the altar.
+    Furniture free = pedestal(altar, type, true, null);
+    when(free.getActiveSlot("item")).thenReturn(java.util.Optional.empty())
+        .thenReturn(java.util.Optional.of(showing(kept.get(0), null)));
+    AltarPedestals.putBack(altar, kept);
+    verify(free.getOrCreatePlacedSlot("item")).spawnDisplayStand(any(), eq(kept.get(0)), any(), isNull());
+    var dropped = fx.world.getEntitiesByClass(org.bukkit.entity.Item.class);
+    assertEquals(List.of(kept.get(1)), dropped.stream().map(org.bukkit.entity.Item::getItemStack).toList());
+
+    when(plugin.getFurnitureManager()).thenReturn(null);
+    assertTrue(AltarPedestals.lift(altar).isEmpty());
+  }
+
+  @Test
+  void whatStandsOnThemNeverChargesFromTheChamber() {
+    BloodAltar altar = BloodAltar.create("a", "o", fx.pocket(0, 10, 0), 0f, 1L);
+    Furniture bound = new Furniture("pedestal", new Location(fx.world, 5, 10, 4), UUID.randomUUID());
+    assertFalse(net.tfminecraft.magic.meditation.MeditationCircle.containing(bound));
+    altar.getPedestals().add(bound.getEntityId().toString());
+    BloodAltars.add(altar);
+    assertTrue(net.tfminecraft.magic.meditation.MeditationCircle.containing(bound));
+  }
+
+  @Test
   void theAltarFindsTheArtefactsOnItsPedestalsAndRestylesThem() {
     BloodFixture.loadBundled(fx.logger);
     BloodRecord record = BloodRecords.getOrCreate(BloodFixture.id("mage"), "o");

@@ -85,6 +85,7 @@ public final class AnimalRiteService {
 
     /** The blow that ties the animal is never also the one that cuts it. */
     private static final long STRIKE_GAP_MILLIS = 500L;
+    private static final long MINUTE_MILLIS = 60_000L;
     private static final long SLIPPING_MILLIS = 10_000L;
     private static final long WRONG_BLADE_MILLIS = 3_000L;
     /** What each mage has been told of which animal already, so it is said once. */
@@ -184,11 +185,34 @@ public final class AnimalRiteService {
                 && clock.getAsLong() - record.getLastAnimalAt() < AnimalConfig.cooldownMillis();
     }
 
+    /** How long the stone still drinks, in words, rounded up and never under five minutes. */
+    static String wait(BloodRecord record) {
+        long left = record.getLastAnimalAt() + AnimalConfig.cooldownMillis() - clock.getAsLong();
+        long minutes = Math.max(5, (left + MINUTE_MILLIS - 1) / MINUTE_MILLIS);
+        long hours = (minutes + 59) / 60;
+        String key = "blood.animal.wait." + (hours > 1 ? "hours" : minutes > 50 ? "hour" : "minutes");
+        return Messages.getRaw(key).replace("{n}", String.valueOf(hours > 1 ? hours : minutes));
+    }
+
+    /** Tells the mage why the stone will not have an animal, or that it will. */
+    private static void answer(Player player, BloodRecord record, Bind verdict, String welcome) {
+        if (verdict == Bind.OK) {
+            WhisperService.tell(player, welcome);
+            return;
+        }
+        String key = "blood.animal.bind." + verdict.name().toLowerCase(Locale.ROOT);
+        if (verdict == Bind.COOLDOWN) {
+            WhisperService.tell(player, key, "wait", wait(record));
+        } else {
+            WhisperService.tell(player, key);
+        }
+    }
+
     /** The ritual knife put to an animal: binds it, or tells the mage why not. */
     static Bind knife(Player player, LivingEntity animal) {
         Bind result = bind(player, animal);
         String reason = result.name().toLowerCase(Locale.ROOT);
-        WhisperService.tell(player, "blood.animal.bind." + reason);
+        answer(player, BloodRecords.get(AltarService.currentCharacter(player)), result, "blood.animal.bind.ok");
         if (result != Bind.OK) {
             AltarService.logRefusal(player, animal.getLocation().getBlock(), "animal",
                     reason + ", " + speciesKey(animal) + " " + animal.getUniqueId());
@@ -265,8 +289,7 @@ public final class AnimalRiteService {
             Bind verdict = judge(player, record, entity).verdict();
             if (said == null) {
                 said = verdict;
-                WhisperService.tell(player, verdict == Bind.OK ? "blood.animal.arrived"
-                        : "blood.animal.bind." + verdict.name().toLowerCase(Locale.ROOT));
+                answer(player, record, verdict, "blood.animal.arrived");
             }
             if (verdict == said) {
                 // One word for all of a kind; what is said of the others follows a second later.
@@ -326,8 +349,7 @@ public final class AnimalRiteService {
         if (!judged.stolen() || judged.verdict() == Bind.OK && hungry(player) == null || !first(player, LEASHED, animal)) {
             return;
         }
-        WhisperService.tell(player, judged.verdict() == Bind.OK ? "blood.animal.wanted"
-                : "blood.animal.bind." + judged.verdict().name().toLowerCase(Locale.ROOT));
+        answer(player, record, judged.verdict(), "blood.animal.wanted");
     }
 
     static String speciesKey(Entity animal) {
@@ -496,7 +518,14 @@ public final class AnimalRiteService {
                 StolenClues.leave(animal, bound.judged().owners(), center);
             }
         }
-        WhisperService.tell(mage, done ? "blood.animal.complete" : "blood.animal.accepted");
+        if (done) {
+            WhisperService.tell(mage, "blood.animal.complete");
+        } else {
+            WhisperService.tell(mage, "blood.animal.accepted");
+            if (resting(record)) {
+                WhisperService.tell(mage, "blood.animal.thirst", "wait", wait(record));
+            }
+        }
         Magic.plugin.getLogger().info("[Magic] Character " + bound.character() + " sacrificed a "
                 + speciesKey(animal) + " (" + record.getSpecies().size() + "/" + AnimalConfig.speciesRequired() + ")");
     }

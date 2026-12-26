@@ -85,7 +85,7 @@ public final class AltarCorruption {
                 continue;
             }
             CorruptionConfig.Rule rule = rules.get(random.nextInt(rules.size()));
-            Material to = fits(rule, block, turned) ? material(rule, block, center) : null;
+            Material to = fits(rule, block, turned) ? material(rule, block, altar) : null;
             if (to == null || to == block.getType()) {
                 continue;
             }
@@ -116,9 +116,9 @@ public final class AltarCorruption {
     }
 
     /** What the rule makes of the block; candles only on a spot right in front of a pedestal. */
-    static Material material(CorruptionConfig.Rule rule, Block block, Block center) {
+    static Material material(CorruptionConfig.Rule rule, Block block, BloodAltar altar) {
         List<Material> allowed = new ArrayList<>();
-        boolean candleSpot = candleSpot(block, center);
+        boolean candleSpot = candleSpot(block, altar);
         for (Material to : rule.to()) {
             if (!Tag.CANDLES.isTagged(to) || candleSpot) {
                 allowed.add(to);
@@ -127,15 +127,15 @@ public final class AltarCorruption {
         return allowed.isEmpty() ? null : allowed.get(random.nextInt(allowed.size()));
     }
 
-    /** One step from each pedestal toward the altar, on the altar's floor. */
-    static boolean candleSpot(Block block, Block center) {
-        if (block.getY() != center.getY()) {
+    /** One step from each pedestal into the room, on the altar's floor. */
+    static boolean candleSpot(Block block, BloodAltar altar) {
+        if (block.getY() != altar.getY()) {
             return false;
         }
-        int dx = block.getX() - center.getX();
-        int dz = block.getZ() - center.getZ();
-        for (int[] pedestal : AltarPedestals.ring()) {
-            if (dx == pedestal[0] - Integer.signum(pedestal[0]) && dz == pedestal[1] - Integer.signum(pedestal[1])) {
+        int dx = block.getX() - altar.getX();
+        int dz = block.getZ() - altar.getZ();
+        for (AltarPedestals.Spot spot : AltarPedestals.spots(altar)) {
+            if (dx == spot.x() - spot.backX() && dz == spot.z() - spot.backZ()) {
                 return true;
             }
         }

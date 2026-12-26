@@ -1,6 +1,7 @@
 package net.tfminecraft.magic.blood;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -106,7 +107,7 @@ public final class AltarService {
         if (probe.isCancelled() || !probe.canBuild()) {
             return "blood.altar.place.region";
         }
-        // The altar is the middle of a meditation circle: its room is shaped to hold the pedestals.
+        // The altar's chamber is built around it, with places for the pedestals in its walls.
         float yaw = player.getLocation().getYaw() + 180f;
         AltarRoom.Plan room = AltarRoom.plan(target, side(yaw));
         if (room.verdict() != AltarRoom.Verdict.OK) {
@@ -158,7 +159,7 @@ public final class AltarService {
 
     /**
      * Builds the altar's chamber anew as one placed today would get it, whatever it stands in now. Its
-     * owner's progress, the altar, its pedestals and how far it has turned the room stay. Changes nothing
+     * owner's progress, the altar, what stands on its pedestals and how far it has turned the room stay. Changes nothing
      * and returns the refusal when something is in the way; null when the altar's
      * world is not loaded or chambers are switched off (placement.room.enabled).
      */
@@ -173,10 +174,12 @@ public final class AltarService {
         }
         int turned = altar.getCorrupted().size();
         AltarCorruption.restore(altar);
+        List<ItemStack> kept = AltarPedestals.lift(altar);
         room.apply();
         room.settle(target, null);
         altar.setGate(room.gate());
         AltarPedestals.place(altar, target);
+        AltarPedestals.putBack(altar, kept);
         refresh(altar);
         for (int round = 0; round < TURN_ROUNDS; round++) {
             AltarCorruption.spread(altar, turned - altar.getCorrupted().size());
@@ -289,7 +292,8 @@ public final class AltarService {
         String next = record != null ? AnimalRiteService.next(player, record) : null;
         if (next != null) {
             WhisperService.tell(player, "blood.altar.next." + next,
-                    "left", String.valueOf(Math.max(0, AnimalConfig.speciesRequired() - record.getSpecies().size())));
+                    "left", String.valueOf(Math.max(0, AnimalConfig.speciesRequired() - record.getSpecies().size())),
+                    "wait", AnimalRiteService.wait(record));
         }
     }
 

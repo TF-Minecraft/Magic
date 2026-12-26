@@ -60,15 +60,15 @@ class RoomLockTest {
   void theDesignsBlocksAndHeightComeFromTheConfig() throws Exception {
     config(String.join("\n", "placement:", "  room:", "    design:", "      height: 1", "      altar_light: 40",
         "      floor: [STONE_BRICKS]", "      walls: [COBBLESTONE, UNOBTAINIUM, WATER]", "      ceiling: [AIR]",
-        "      candle: [BLACK_CANDLE]", "      lantern: [SHROOMLIGHT]", ""));
+        "      candle: [BLACK_CANDLE]", ""));
     assertEquals(3, BloodConfig.roomHeight());
     assertEquals(15, RoomTemplate.altarLight());
     Block target = fx.room(0, 10, 0);
     AltarRoom.plan(target, BlockFace.EAST).apply();
     assertEquals(Material.STONE_BRICKS, fx.world.getBlockAt(2, 9, 2).getType());
-    assertEquals(Material.COBBLESTONE, fx.world.getBlockAt(-5, 11, 1).getType());
+    // The gate is on the east, so this is the wall across from it.
+    assertEquals(Material.COBBLESTONE, fx.world.getBlockAt(-6, 11, 0).getType());
     assertEquals(Material.BLACK_CANDLE, fx.world.getBlockAt(-5, 11, 0).getType());
-    assertEquals(Material.SHROOMLIGHT, fx.world.getBlockAt(3, 12, 3).getType());
     assertTrue(fx.world.getBlockAt(4, 13, 4).getType().name().endsWith("DEEPSLATE_BRICKS"), "an empty list is the built-in one");
     Block glow = target.getRelative(BlockFace.UP);
     assertEquals(15, ((Levelled) glow.getBlockData()).getLevel());

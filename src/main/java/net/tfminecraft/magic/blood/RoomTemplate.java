@@ -13,7 +13,6 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Candle;
-import org.bukkit.block.data.type.Lantern;
 import org.bukkit.block.data.type.Stairs;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -26,7 +25,7 @@ import net.tfminecraft.magic.blood.ChamberShape.Part;
  */
 public final class RoomTemplate {
 
-    private static final int ALTAR_LIGHT = 7;
+    private static final int ALTAR_LIGHT = 14;
     private static final int CANDLES = 3;
 
     private static final Map<Part, List<Material>> BLOCKS = new EnumMap<>(Part.class);
@@ -72,7 +71,7 @@ public final class RoomTemplate {
         List<Material> out = new ArrayList<>();
         for (String name : raw) {
             Material material = Material.matchMaterial(name.trim().toUpperCase(Locale.ROOT));
-            boolean small = part == Part.CANDLE || part == Part.LANTERN;
+            boolean small = part == Part.CANDLE;
             if (material == null || !material.isBlock() || !small && !material.isSolid()) {
                 log.warning("[Magic] blood magic config placement.room.design." + part.key + ": '" + name
                         + "' is not a block that can stand there");
@@ -93,8 +92,6 @@ public final class RoomTemplate {
         if (data instanceof Stairs stairs) {
             stairs.setHalf(Bisected.Half.TOP);
             stairs.setFacing(outward);
-        } else if (data instanceof Lantern lantern) {
-            lantern.setHanging(true);
         } else if (data instanceof Candle candle) {
             candle.setCandles(CANDLES);
         }

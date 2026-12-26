@@ -128,19 +128,26 @@ class CorruptionAndCluesTest {
   @Test
   void candlesStandOnlyBeforeThePedestalsAndTheRoomTurnsInPatches() throws Exception {
     Block center = room();
-    assertTrue(AltarCorruption.candleSpot(center.getRelative(3, 0, 0), center));
-    assertTrue(AltarCorruption.candleSpot(center.getRelative(0, 0, -3), center));
-    assertTrue(AltarCorruption.candleSpot(center.getRelative(-2, 0, 2), center));
-    assertFalse(AltarCorruption.candleSpot(center.getRelative(2, 0, 0), center));
-    assertFalse(AltarCorruption.candleSpot(center.getRelative(3, 1, 0), center));
+    BloodAltar stone = BloodAltar.create("s", "o", center, 0f, 1L);
+    assertTrue(AltarCorruption.candleSpot(center.getRelative(3, 0, 0), stone));
+    assertTrue(AltarCorruption.candleSpot(center.getRelative(0, 0, -3), stone));
+    assertTrue(AltarCorruption.candleSpot(center.getRelative(-2, 0, 2), stone));
+    assertFalse(AltarCorruption.candleSpot(center.getRelative(2, 0, 0), stone));
+    assertFalse(AltarCorruption.candleSpot(center.getRelative(3, 1, 0), stone));
+    // In a chamber they stand before the bays in its walls instead.
+    BloodAltar walled = BloodAltar.create("w", "o", center, 0f, 1L);
+    walled.setGate(org.bukkit.block.BlockFace.SOUTH);
+    assertTrue(AltarCorruption.candleSpot(center.getRelative(4, 0, -4), walled));
+    assertTrue(AltarCorruption.candleSpot(center.getRelative(-2, 0, -4), walled));
+    assertFalse(AltarCorruption.candleSpot(center.getRelative(3, 0, 0), walled));
     CorruptionConfig.Rule candles = new CorruptionConfig.Rule(0, Integer.MAX_VALUE, java.util.Set.of(), CorruptionConfig.Placement.FLOOR,
         java.util.List.of(Material.RED_CANDLE));
     CorruptionConfig.Rule mixed = new CorruptionConfig.Rule(0, Integer.MAX_VALUE, java.util.Set.of(), CorruptionConfig.Placement.FLOOR,
         java.util.List.of(Material.RED_CANDLE, Material.REDSTONE_WIRE));
-    assertNull(AltarCorruption.material(candles, center.getRelative(1, 0, 1), center));
-    assertEquals(Material.RED_CANDLE, AltarCorruption.material(candles, center.getRelative(2, 0, 2), center));
+    assertNull(AltarCorruption.material(candles, center.getRelative(1, 0, 1), stone));
+    assertEquals(Material.RED_CANDLE, AltarCorruption.material(candles, center.getRelative(2, 0, 2), stone));
     for (int i = 0; i < 10; i++) {
-      assertEquals(Material.REDSTONE_WIRE, AltarCorruption.material(mixed, center.getRelative(1, 0, 1), center));
+      assertEquals(Material.REDSTONE_WIRE, AltarCorruption.material(mixed, center.getRelative(1, 0, 1), stone));
     }
     AltarCorruption.random = new Random(1) {
       @Override public double nextDouble() { return 0; }
@@ -158,7 +165,7 @@ class CorruptionAndCluesTest {
     }
     for (BloodAltar.CorruptedBlock entry : altar.getCorrupted()) {
       if (entry.placed().equals("RED_CANDLE")) {
-        assertTrue(AltarCorruption.candleSpot(fx.world.getBlockAt(entry.x(), entry.y(), entry.z()), center), entry.toString());
+        assertTrue(AltarCorruption.candleSpot(fx.world.getBlockAt(entry.x(), entry.y(), entry.z()), stone), entry.toString());
       }
     }
   }

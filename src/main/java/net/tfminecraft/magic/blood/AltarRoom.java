@@ -26,8 +26,7 @@ import net.tfminecraft.magic.blood.ChamberShape.Frame;
 import net.tfminecraft.magic.blood.ChamberShape.Part;
 
 /**
- * The altar is also a meditation circle, sat on in the middle of the eight pedestals (meditation
- * cardinal and diagonal offsets). Placing it builds its chamber around it (see {@link ChamberShape}):
+ * The altar is sat on to meditate, with its eight pedestals in the walls around it. Placing it builds its chamber around it (see {@link ChamberShape}):
  * the same room for everyone, closed on every side but the gate. The gate opens on the side with the
  * biggest way in, or without one behind the mage, and a short passage is cleared behind it. Something
  * built that must not move, water or lava in or against the room, claimed ground or opening the rock to
@@ -114,7 +113,7 @@ public final class AltarRoom {
 
     private AltarRoom() {}
 
-    /** Blocks from the altar to the room's edge: the farthest pedestal. */
+    /** Blocks from the altar to the room's edge. */
     public static int halfWidth() {
         return ChamberShape.half();
     }
@@ -154,10 +153,10 @@ public final class AltarRoom {
                 for (int dy = -1; dy <= height + 1; dy++) {
                     Part part = ChamberShape.part(u, v, dy, opening.from(), opening.to());
                     Block block = frame.at(u, v, dy);
-                    if (part == null || block.equals(target) || settled(part, block) || pedestal(self, block)) {
+                    if (part == null || block.equals(target) || settled(part, block)) {
                         continue;
                     }
-                    Verdict refusal = obstacle(part, block, v >= wall, self);
+                    Verdict refusal = pedestal(self, block) ? Verdict.OK : obstacle(part, block, v >= wall, self);
                     if (refusal != Verdict.OK) {
                         return Plan.refused(refusal, block);
                     }
@@ -218,24 +217,16 @@ public final class AltarRoom {
         return best;
     }
 
-    /** A spot that already is as it should be: the passage's floor, the back of a niche, bedrock in the walls. */
+    /** A spot that already is as it should be: the passage's floor, bedrock in the walls. */
     private static boolean settled(Part part, Block block) {
         Material type = block.getType();
-        return part == Part.FLOOR_PATCH && type.isSolid() || part == Part.WALL_PATCH && type.isOccluding()
+        return part == Part.FLOOR_PATCH && type.isSolid()
                 || type == Material.BEDROCK && !part.hollow();
     }
 
-    /** One of this altar's own pedestals: furniture standing in barrier blocks at the ring's offsets. */
+    /** One of this altar's own pedestals, furniture standing in a barrier block: it is set out anew. */
     private static boolean pedestal(BloodAltar self, Block block) {
-        if (self == null || block.getType() != Material.BARRIER) {
-            return false;
-        }
-        for (int[] spot : AltarPedestals.ring()) {
-            if (block.getX() == self.getX() + spot[0] && block.getZ() == self.getZ() + spot[1]) {
-                return true;
-            }
-        }
-        return false;
+        return self != null && block.getType() == Material.BARRIER && AltarPedestals.spot(self, block);
     }
 
     /** Why this block cannot make way for the chamber, or OK. */

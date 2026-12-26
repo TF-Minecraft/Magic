@@ -54,8 +54,7 @@ class AltarRoomTest {
           case POLISHED_BASALT -> 'I';
           case CHISELED_DEEPSLATE -> 'X';
           case DEEPSLATE_BRICK_STAIRS -> 'v';
-          case LANTERN -> 'L';
-          case CANDLE -> 'c';
+          case RED_CANDLE -> 'c';
           case LIGHT -> '*';
           default -> '?';
         });
@@ -76,57 +75,60 @@ class AltarRoomTest {
     assertEquals(AltarRoom.Verdict.OK, plan.verdict());
     assertEquals(BlockFace.SOUTH, plan.gate());
     plan.apply();
-    // The floor: tiles, with the ring that joins the pedestals and a slab of it under the altar.
-    assertEquals(Material.POLISHED_BLACKSTONE, at(4, 9, 0));
-    assertEquals(Material.POLISHED_BLACKSTONE, at(-3, 9, 3));
-    assertEquals(Material.POLISHED_BLACKSTONE, at(1, 9, -1));
-    assertEquals(Material.POLISHED_BLACKSTONE, at(2, 9, 5), "the gate's threshold");
+    // The floor: tiles, a ring around the altar, a slab of it under the altar and a sill for each pedestal.
+    for (Block ring : List.of(fx.world.getBlockAt(3, 9, 0), fx.world.getBlockAt(-3, 9, 2), fx.world.getBlockAt(1, 9, -1),
+        fx.world.getBlockAt(2, 9, 5), fx.world.getBlockAt(5, 9, 4), fx.world.getBlockAt(-2, 9, -5))) {
+      assertEquals(Material.POLISHED_BLACKSTONE, ring.getType(), ring.toString());
+    }
+    assertEquals(Material.STONE, at(5, 9, 2), "under a candle's base nothing changes");
     assertTrue(at(2, 9, 2).name().endsWith("DEEPSLATE_TILES"));
+    assertTrue(at(4, 9, 4).name().endsWith("DEEPSLATE_TILES"));
+    // Eight bays for pedestals and seven for candles in turn along the closed walls, all with laid backs.
     assertEquals(String.join("\n",
-        "             ",
-        "  =========  ",
-        " =X.......X= ",
+        "    #   #    ",
+        " ==X.X=X.X== ",
+        "#...........#",
+        " X.........X ",
         " =.........= ",
+        " X.........X ",
+        "#...........#",
+        " X.........X ",
         " =.........= ",
-        " =.........= ",
-        " =.........= ",
-        " =.........= ",
-        " =.........= ",
-        " =.........= ",
-        " =X.......X= ",
-        "  =X.....X=  ",
+        " X.........X ",
+        "#...........#",
+        " ==X.....X== ",
         "    .....    ",
         "    .....    ",
         "    .....    ", ""), drawn(10));
     assertEquals(String.join("\n",
-        "             ",
-        "  ##c#c#c##  ",
-        " #I.......I# ",
-        " #.........# ",
-        " c.........c ",
-        " #.........# ",
-        " #....*....# ",
-        " #.........# ",
-        " c.........c ",
-        " #.........# ",
-        " #I.......I# ",
-        "  #I.....I#  ",
+        "  # # # # #  ",
+        " #cI.IcI.Ic# ",
+        "#...........#",
+        " I.........I ",
+        "#c.........c#",
+        " I.........I ",
+        "#.....*.....#",
+        " I.........I ",
+        "#c.........c#",
+        " I.........I ",
+        "#...........#",
+        " ##I.....I## ",
         "    .....    ",
         "    .....    ",
         "    .....    ", ""), drawn(11));
     assertEquals(String.join("\n",
         "             ",
-        "  ttttttttt  ",
-        " tX.......Xt ",
-        " t.L.....L.t ",
+        " ttttttttttt ",
         " t.........t ",
         " t.........t ",
         " t.........t ",
         " t.........t ",
         " t.........t ",
-        " t.L.....L.t ",
-        " tX.......Xt ",
-        "  tXv...vXt  ",
+        " t.........t ",
+        " t.........t ",
+        " t.........t ",
+        " t.........t ",
+        " ttXv...vXtt ",
         "    .....    ",
         "    .....    ",
         "    .....    ", ""), drawn(13));
@@ -149,7 +151,7 @@ class AltarRoomTest {
     assertEquals(Material.CHISELED_DEEPSLATE, at(0, 15, 0));
     assertTrue(at(3, 15, 3).name().endsWith("DEEPSLATE_BRICKS"));
     assertEquals(Material.STONE, at(4, 15, 0));
-    // Stairs hang from the ceiling with their backs outward; lanterns hang; the candles wait unlit.
+    // Stairs hang from the ceiling with their backs outward; the candles wait unlit.
     assertEquals("minecraft:deepslate_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false]",
         sorted(fx.world.getBlockAt(-3, 14, 0)));
     for (var stair : java.util.Map.of(fx.world.getBlockAt(3, 14, 1), BlockFace.EAST, fx.world.getBlockAt(1, 14, -3),
@@ -158,13 +160,10 @@ class AltarRoomTest {
       assertEquals(stair.getValue(),
           ((org.bukkit.block.data.type.Stairs) stair.getKey().getBlockData()).getFacing(), stair.getKey().toString());
     }
-    var lantern = org.mockito.Mockito.mock(org.bukkit.block.data.type.Lantern.class);
-    assertSame(lantern, RoomTemplate.turned(lantern, BlockFace.UP));
-    org.mockito.Mockito.verify(lantern).setHanging(true);
     var candle = (org.bukkit.block.data.type.Candle) fx.world.getBlockAt(5, 11, 2).getBlockData();
     assertEquals(3, candle.getCandles());
     assertFalse(candle.isLit());
-    assertEquals(7, ((org.bukkit.block.data.Levelled) fx.world.getBlockAt(0, 11, 0).getBlockData()).getLevel());
+    assertEquals(14, ((org.bukkit.block.data.Levelled) fx.world.getBlockAt(0, 11, 0).getBlockData()).getLevel());
   }
 
   private static String sorted(Block block) {
@@ -188,10 +187,11 @@ class AltarRoomTest {
     AltarRoom.Plan plan = AltarRoom.plan(target, BlockFace.SOUTH);
     assertEquals(BlockFace.NORTH, plan.gate());
     plan.apply();
-    assertTrue(at(5, 11, 1).name().endsWith("DEEPSLATE_BRICKS"));
-    assertEquals(Material.CANDLE, at(5, 11, 2));
+    assertEquals(Material.POLISHED_BASALT, at(5, 11, 1));
+    assertEquals(Material.RED_CANDLE, at(5, 11, 2));
     assertTrue(at(-6, 11, 2).name().endsWith("DEEPSLATE_BRICKS"));
-    assertEquals(Material.STONE, at(-6, 12, 2));
+    assertTrue(at(-6, 12, 2).name().endsWith("DEEPSLATE_BRICKS"), "no rock shows at the back of a bay");
+    assertEquals(Material.STONE, at(-6, 13, 2));
     // The passage behind the gate reaches along the wall to where the old way in arrives.
     assertEquals(Material.AIR, at(4, 13, -6));
     assertEquals(Material.AIR, at(-2, 10, -8));
@@ -328,9 +328,11 @@ class AltarRoomTest {
     record.addSpecies("pig");
     AltarService.refresh(altar);
     assertEquals(2, lit());
+    assertEquals(7, ChamberShape.niches(new ChamberShape.Frame(target, BlockFace.EAST)).stream()
+        .filter(block -> block.getType() == Material.RED_CANDLE).count());
     assertEquals(0, AltarService.candles(null));
     record.setStage(BloodStage.HUNT);
-    Block broken = fx.world.getBlockAt(-5, 11, 0);
+    Block broken = ChamberShape.niches(new ChamberShape.Frame(target, BlockFace.EAST)).get(3);
     broken.setType(Material.STONE);
     AltarService.refresh(altar);
     assertEquals(6, lit(), "all that are left");
@@ -388,10 +390,18 @@ class AltarRoomTest {
 
     assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
     assertEquals(BlockFace.EAST, altar.getGate());
-    assertEquals(Material.BARRIER, fx.world.getBlockAt(4, 10, 0).getType());
+    assertEquals(Material.AIR, fx.world.getBlockAt(4, 10, 0).getType(), "its pedestal left the floor");
     assertEquals(Material.BARRIER, target.getType());
     assertEquals(1, lit());
     assertEquals(Material.POLISHED_BLACKSTONE, turned.getType());
+    // A pedestal in the walls is no obstacle either; a barrier in another bay is.
+    Block bay = fx.world.getBlockAt(4, 10, 5);
+    bay.setType(Material.BARRIER);
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    bay = fx.world.getBlockAt(2, 11, 5);
+    bay.setType(Material.BARRIER);
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict());
+    bay.setType(Material.AIR);
     // Turning it again needs corruption rules; the bundled ones are loaded below.
     BloodFixture.loadBundled(fx.logger);
     altar.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 9, 0, "minecraft:polished_blackstone", "REDSTONE_ORE"));
@@ -413,7 +423,7 @@ class AltarRoomTest {
 
   @Test
   void bedrockMayStayOnlyWhereAFullBlockBelongs() {
-    assertEquals(List.of("VAULT", "LANTERN", "CANDLE", "OPEN"), java.util.Arrays.stream(ChamberShape.Part.values())
+    assertEquals(List.of("VAULT", "CANDLE", "OPEN"), java.util.Arrays.stream(ChamberShape.Part.values())
         .filter(ChamberShape.Part::hollow).map(Enum::name).toList());
   }
 

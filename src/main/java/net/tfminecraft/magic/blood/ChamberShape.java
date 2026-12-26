@@ -6,18 +6,22 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 
-import net.tfminecraft.magic.meditation.MeditationCache;
-
 /**
  * The shape of an altar's chamber, always the same around the altar and turned so its way in faces the
  * gate side. Seen from the altar, u runs along the gate wall and v toward it; dy counts from the altar's
- * own height. Nine by nine inside: pillars in the corners, a ring in the floor joining the pedestals, a
- * vaulted ceiling one block higher over the middle, seven candle niches in the three closed walls, and
- * a gate five wide with a short passage cleared behind it.
+ * own height. Nine by nine inside, with nothing on the floor but the altar and a ring around it: the
+ * three closed walls are rows of bays between columns, one block deep, in turn a pedestal and a niche
+ * with candles, eight and seven in all. The ceiling is one block higher over the middle, and the gate is
+ * five wide with a short passage cleared behind it.
  */
 final class ChamberShape {
 
-    /** Half the gate's width, without its middle: a pedestal stands behind that, with a lane either side. */
+    /** Blocks from the altar to the walls' inner side. */
+    private static final int HALF = 4;
+    /** The ring in the floor lies this far from the altar. */
+    private static final double RING = 3;
+    private static final double RING_WIDTH = 0.65;
+    /** Half the gate's width. */
     static final int GATE_HALF = 2;
     /** How many blocks behind the gate are cleared, so it always leads out of the locked ground. */
     static final int PASSAGE = 3;
@@ -38,12 +42,9 @@ final class ChamberShape {
         PILLAR_END("pillar_end", Material.CHISELED_DEEPSLATE),
         /** Upside-down stairs where the ceiling steps up and in the gate's top corners. */
         VAULT("vault", Material.DEEPSLATE_BRICK_STAIRS),
-        LANTERN("lantern", Material.LANTERN),
-        CANDLE("candle", Material.CANDLE),
+        CANDLE("candle", Material.RED_CANDLE),
         /** Laid only where the passage's floor has a hole. */
         FLOOR_PATCH("floor", FLOOR),
-        /** Laid only where the back of a niche is open. */
-        WALL_PATCH("walls", WALL),
         OPEN(null);
 
         final String key;
@@ -61,7 +62,7 @@ final class ChamberShape {
 
         /** Whether something else than a full block belongs here, so what stands there must go. */
         boolean hollow() {
-            return this == OPEN || this == CANDLE || this == LANTERN || this == VAULT;
+            return this == OPEN || this == CANDLE || this == VAULT;
         }
     }
 
@@ -88,15 +89,22 @@ final class ChamberShape {
         }
     }
 
+    /** What a bay in the closed walls holds. */
+    private enum Bay {
+        PEDESTAL,
+        CANDLE,
+        COLUMN
+    }
+
     private ChamberShape() {}
 
-    /** Blocks from the altar to the walls' inner side: the farthest pedestal. */
+    /** Blocks from the altar to the walls' inner side. */
     static int half() {
-        return Math.max(MeditationCache.cardinalOffset, MeditationCache.diagonalOffset);
+        return HALF;
     }
 
     static int wall() {
-        return half() + 1;
+        return HALF + 1;
     }
 
     /**
@@ -106,9 +114,11 @@ final class ChamberShape {
     static Part part(int u, int v, int dy, int from, int to) {
         int height = BloodConfig.roomHeight();
         int wall = wall();
-        int reach = Math.max(Math.abs(u), Math.abs(v));
+        int across = Math.abs(u);
+        int along = Math.abs(v);
+        int reach = Math.max(across, along);
         if (reach < wall) {
-            return inside(Math.abs(u), Math.abs(v), dy, height);
+            return inside(across, along, dy, height);
         }
         if (v > wall) {
             if (u < from || u > to || dy >= height) {
@@ -116,42 +126,58 @@ final class ChamberShape {
             }
             return dy < 0 ? Part.FLOOR_PATCH : Part.OPEN;
         }
-        boolean niche = Math.abs(u) >= wall ? Math.abs(v) == 2 : v < 0 && (u == 0 || Math.abs(u) == 2);
-        boolean nicheHeight = dy == 1 || dy == 2;
+        if (v == wall && across <= GATE_HALF) {
+            return gate(across, dy, height);
+        }
+        if (dy >= height) {
+            return null;
+        }
+        if (v == wall || across == along) {
+            // Beside the gate, and the corners the outermost bays show a side of.
+            return dy < 0 || reach > wall ? null
+                    : v == wall && across == GATE_HALF + 1 ? pillar(dy, height) : solid(dy, height);
+        }
+        Bay bay = across > along ? bay(true, v) : bay(false, u);
+        boolean open = dy >= (bay == Bay.CANDLE ? 1 : 0) && dy < height - 1;
         if (reach > wall) {
-            return niche && nicheHeight ? Part.WALL_PATCH : null;
+            // The back of a bay: the chamber's own blocks, so it turns with the rest of the room.
+            return bay != Bay.COLUMN && open ? Part.WALL : null;
         }
-        if (Math.abs(u) == Math.abs(v)) {
-            return null;
+        if (dy < 0) {
+            return bay == Bay.PEDESTAL ? Part.RING : null;
         }
-        if (v == wall && Math.abs(u) <= GATE_HALF) {
-            return gate(Math.abs(u), dy, height);
+        if (dy == height - 1) {
+            return Part.CORNICE;
         }
-        if (dy < 0 || dy >= height) {
-            return null;
+        return switch (bay) {
+            case PEDESTAL -> Part.OPEN;
+            case CANDLE -> dy == 0 ? Part.BASE : dy == 1 ? Part.CANDLE : Part.OPEN;
+            case COLUMN -> dy == 0 ? Part.PILLAR_END : Part.PILLAR;
+        };
+    }
+
+    /** The bay this far along a closed wall from its middle: a side wall's, or the one across from the gate. */
+    private static Bay bay(boolean side, int at) {
+        if (at % 2 != 0) {
+            return Bay.COLUMN;
         }
-        if (v == wall && Math.abs(u) == GATE_HALF + 1) {
-            return pillar(dy, height);
-        }
-        if (niche && nicheHeight) {
-            return dy == 1 ? Part.CANDLE : Part.OPEN;
-        }
+        return at % 4 == 0 == side ? Bay.PEDESTAL : Bay.CANDLE;
+    }
+
+    private static Part solid(int dy, int height) {
         return dy == 0 ? Part.BASE : dy == height - 1 ? Part.CORNICE : Part.WALL;
     }
 
     private static Part inside(int u, int v, int dy, int height) {
-        int half = half();
+        int half = HALF;
         int reach = Math.max(u, v);
         if (dy == -1) {
             double away = Math.sqrt(u * u + v * v);
-            boolean ring = away >= MeditationCache.cardinalOffset && away < MeditationCache.cardinalOffset + 0.6;
+            boolean ring = away >= RING && away < RING + RING_WIDTH;
             return ring || reach <= 1 ? Part.RING : Part.FLOOR;
         }
         if (dy < height) {
-            if (u == half && v == half) {
-                return pillar(dy, height);
-            }
-            return u == half - 1 && v == half - 1 && dy == height - 1 ? Part.LANTERN : Part.OPEN;
+            return Part.OPEN;
         }
         if (dy == height) {
             if (reach == half || u == v && u == half - 1) {
@@ -182,7 +208,21 @@ final class ChamberShape {
     /** The seven niches' candles, in the order they are lit: around the room from one side of the gate to the other. */
     static List<Block> niches(Frame frame) {
         int wall = wall();
-        return List.of(frame.at(wall, 2, 1), frame.at(wall, -2, 1), frame.at(2, -wall, 1), frame.at(0, -wall, 1),
-                frame.at(-2, -wall, 1), frame.at(-wall, -2, 1), frame.at(-wall, 2, 1));
+        return List.of(frame.at(wall, 2, 1), frame.at(wall, -2, 1), frame.at(4, -wall, 1), frame.at(0, -wall, 1),
+                frame.at(-4, -wall, 1), frame.at(-wall, -2, 1), frame.at(-wall, 2, 1));
+    }
+
+    /** Where a pedestal stands, and the side of it the wall is on. */
+    record Stand(Block block, BlockFace outward) {}
+
+    /** The eight pedestals' places, around the room the same way. */
+    static List<Stand> stands(Frame frame) {
+        int wall = wall();
+        return List.of(stand(frame, wall, 4), stand(frame, wall, 0), stand(frame, wall, -4), stand(frame, 2, -wall),
+                stand(frame, -2, -wall), stand(frame, -wall, -4), stand(frame, -wall, 0), stand(frame, -wall, 4));
+    }
+
+    private static Stand stand(Frame frame, int u, int v) {
+        return new Stand(frame.at(u, v, 0), frame.outward(u, v));
     }
 }

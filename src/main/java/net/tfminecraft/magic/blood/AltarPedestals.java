@@ -71,6 +71,38 @@ public final class AltarPedestals {
         return Set.copyOf(LEFTOVERS);
     }
 
+    /** A place for a pedestal, in blocks from the altar, and which way its back is. */
+    record Spot(int x, int z, int backX, int backZ) {}
+
+    /** Where the altar's pedestals stand: in its chamber's walls, or without a chamber in a ring around it. */
+    static List<Spot> spots(BloodAltar altar) {
+        List<Spot> out = new ArrayList<>();
+        Block stone = altar.getGate() != null ? altar.block() : null;
+        if (stone == null) {
+            for (int[] offset : ring()) {
+                out.add(new Spot(offset[0], offset[1], Integer.signum(offset[0]), Integer.signum(offset[1])));
+            }
+            return out;
+        }
+        for (ChamberShape.Stand stand : ChamberShape.stands(new ChamberShape.Frame(stone, altar.getGate()))) {
+            out.add(new Spot(stand.block().getX() - stone.getX(), stand.block().getZ() - stone.getZ(),
+                    stand.outward().getModX(), stand.outward().getModZ()));
+        }
+        return out;
+    }
+
+    /** Whether a pedestal of this altar can stand here, now or from before its chamber had its walls' places. */
+    static boolean spot(BloodAltar altar, Block block) {
+        int x = block.getX() - altar.getX();
+        int z = block.getZ() - altar.getZ();
+        for (int[] offset : ring()) {
+            if (x == offset[0] && z == offset[1]) {
+                return true;
+            }
+        }
+        return spots(altar).stream().anyMatch(spot -> spot.x() == x && spot.z() == z);
+    }
+
     /** The ring's offsets, the same as the meditation circle's. */
     static int[][] ring() {
         int card = MeditationCache.cardinalOffset;
@@ -106,13 +138,13 @@ public final class AltarPedestals {
         }
         Map<UUID, Furniture> placed = manager.getPlacedFurniture();
         int count = 0;
-        for (int[] offset : ring()) {
-            Block spot = center.getRelative(offset[0], 0, offset[1]);
+        for (Spot place : spots(altar)) {
+            Block spot = center.getRelative(place.x(), 0, place.z());
             Block floor = spot.getRelative(BlockFace.DOWN);
             if (!spot.isEmpty() || !floor.getType().isSolid()) {
                 continue;
             }
-            float yaw = yaw(offset[0], offset[1]);
+            float yaw = yaw(place.backX(), place.backZ());
             Location at = spot.getLocation().add(0.5, 0, 0.5);
             ItemDisplay display = FurniturePlacementHandler.spawnDisplayEntity(type, at, yaw, BlockFace.UP);
             if (display == null) {
@@ -194,6 +226,34 @@ public final class AltarPedestals {
         chosen.getOrCreatePlacedSlot(slot.getId()).spawnDisplayStand(chosen.getLoc(), item, display, null);
         manager.persistFurniture(chosen);
         return true;
+    }
+
+    /** Takes the altar's pedestals away to set them out anew, and returns what stood on them. */
+    static List<ItemStack> lift(BloodAltar altar) {
+        FurnitureManager manager = manager();
+        Map<UUID, Furniture> placed = manager != null ? manager.getPlacedFurniture() : Map.of();
+        List<ItemStack> items = new ArrayList<>();
+        for (String id : altar.getPedestals()) {
+            Furniture furniture = find(placed, id);
+            SlotDefinition slot = furniture != null ? itemSlot(furniture) : null;
+            PlacedSlot active = slot != null ? furniture.getActiveSlot(slot.getId()).orElse(null) : null;
+            ItemStack item = active != null ? shown(active) : null;
+            if (item != null) {
+                items.add(item.clone());
+                furniture.removeActiveSlot(slot.getId());
+            }
+        }
+        remove(altar);
+        return items;
+    }
+
+    /** Sets these out on the altar's pedestals again; what finds no place is left before the altar. */
+    static void putBack(BloodAltar altar, List<ItemStack> items) {
+        for (ItemStack item : items) {
+            if (!offer(altar, item, null)) {
+                altar.center().getWorld().dropItem(altar.center(), item);
+            }
+        }
     }
 
     /** A blood artefact on one of the altar's loaded pedestals, and the point above it. */

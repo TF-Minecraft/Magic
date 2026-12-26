@@ -53,7 +53,7 @@ blood:
     # Said after touch.animal: what the stone waits for now. {left}: how many kinds it still wants.
     next:
       ready: "{god}I am hungry. Lead me a beast from another's pen, child, and put the plain knife to it. Kinds I have yet to taste: {left}"
-      cooldown: "{god}I am still drinking the last one. Come back with another kind when it is gone. Kinds I have yet to taste: {left}"
+      cooldown: "{god}I am still drinking the last one. Come back with another kind in {wait}. Kinds I have yet to taste: {left}"
       bound: "{god}It lies ready. Put the knife to it again, and stay"
 
     stranger_touch: "#8c8c8c§oCold carved stone, dark in the seams. The longer you look at it, the less you want to touch it"
@@ -99,7 +99,7 @@ blood:
       # Lines starting {god} or {self} are said in that voice's colours (voices.yml colors).
       known: "{god}I have tasted that kind already, child. Bring me another"
 
-      cooldown: "{god}Not yet, child. The stone is still drinking the last one"
+      cooldown: "{god}Not yet, child. The stone is still drinking the last one. It will thirst again in {wait}"
 
       same_owner: "{god}Not that pen again, child. They have given enough"
 
@@ -127,6 +127,17 @@ blood:
     escaped: "#8c8c8c§oThe beast thrashes free of the stone and bolts into the dark"
 
     accepted: "{stone}The stone drinks. When you take your hand away, it is warmer than before"
+
+    # After each sacrifice but the last, and in the cooldown lines above: {wait} is one of the three below.
+    thirst: "{god}It will thirst again in {wait}, child"
+
+    wait:
+
+      hours: "about {n} hours"
+
+      hour: "about an hour"
+
+      minutes: "about {n} minutes"
 
     complete: "{stone}Seven kinds. The stone is red to its heart. In your hand is a blade that was not there before, warm and winding like a vein"
 
