@@ -2,6 +2,7 @@ package net.tfminecraft.magic.blood;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -55,19 +56,44 @@ public final class AnimalRiteService {
         BUSY
     }
 
-    /** A binding: whose, onto which altar, until when; cutAt is when it started to bleed (0 before). */
-    private record Bound(UUID mage, String character, String altarId, long expiresAt,
-            List<HusbandryOwners.Owner> owners, Set<String> from, boolean stolen, long cutAt, boolean draining) {
+    /**
+     * A binding: whose, onto which altar, until when; cutFrom is when the cut may come, cutAt when it
+     * started to bleed (0 before), warned whether its mage has been warned: of it slipping free before the
+     * cut, of stepping too far after it.
+     */
+    private record Bound(UUID mage, String character, String altarId, long expiresAt, Judged judged,
+            long cutFrom, long cutAt, boolean draining, boolean warned) {
+        Bound heldUntil(long from) {
+            return new Bound(mage, character, altarId, expiresAt, judged, from, cutAt, draining, warned);
+        }
+
         Bound cut(long at) {
-            return new Bound(mage, character, altarId, expiresAt, owners, from, stolen, at, false);
+            return new Bound(mage, character, altarId, expiresAt, judged, cutFrom, at, false, false);
         }
 
         Bound halfway() {
-            return new Bound(mage, character, altarId, expiresAt, owners, from, stolen, cutAt, true);
+            return new Bound(mage, character, altarId, expiresAt, judged, cutFrom, cutAt, true, warned);
+        }
+
+        Bound warn() {
+            return new Bound(mage, character, altarId, expiresAt, judged, cutFrom, cutAt, draining, true);
         }
     }
 
+    /** Whether the stone wants an animal (OK, or why not), and whose it is. */
+    private record Judged(Bind verdict, List<HusbandryOwners.Owner> owners, Set<String> from, boolean stolen) {}
+
+    /** The blow that ties the animal is never also the one that cuts it. */
+    private static final long STRIKE_GAP_MILLIS = 500L;
+    private static final long SLIPPING_MILLIS = 10_000L;
+    private static final long WRONG_BLADE_MILLIS = 3_000L;
+    /** What each mage has been told of which animal already, so it is said once. */
+    private static final Map<UUID, Set<String>> TOLD = new HashMap<>();
+    private static final Map<UUID, Long> WRONG_BLADE = new HashMap<>();
+
     private static final Map<UUID, Bound> BOUND = new HashMap<>();
+    private static final String ARRIVED = "arrived ";
+    private static final String LEASHED = "leashed ";
     static LongSupplier clock = System::currentTimeMillis;
 
     private AnimalRiteService() {}
@@ -91,21 +117,9 @@ public final class AnimalRiteService {
         if (!AnimalConfig.isSpecies(animal.getType())) {
             return Bind.NOT_SPECIES;
         }
-        if (record.hasSpecies(speciesKey(animal))) {
-            return Bind.KNOWN;
-        }
-        long now = clock.getAsLong();
-        if (record.getLastAnimalAt() > 0 && now - record.getLastAnimalAt() < AnimalConfig.cooldownMillis()) {
-            return Bind.COOLDOWN;
-        }
-        List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
-        Set<String> from = HusbandryOwners.keys(animal.getUniqueId(), owners);
-        boolean stolen = HusbandryOwners.stolen(player, animal.getUniqueId(), owners);
-        if (AnimalConfig.requireStolen() && !stolen) {
-            return Bind.NOT_STOLEN;
-        }
-        if (stolen && robbedEnough(record, from)) {
-            return Bind.SAME_OWNER;
+        Judged judged = judge(player, record, animal);
+        if (judged.verdict() != Bind.OK) {
+            return judged.verdict();
         }
         if (animal.getWorld() != top.getWorld()
                 || animal.getLocation().distance(top) > AnimalConfig.bindRange()) {
@@ -119,7 +133,7 @@ public final class AnimalRiteService {
             Entity holder = animal.getLeashHolder();
             animal.setLeashHolder(null);
             WhisperService.give(player, new ItemStack(Material.LEAD));
-            if (!from.isEmpty()) {
+            if (!judged.from().isEmpty()) {
                 Location loc = animal.getLocation();
                 String where = loc.getWorld().getName() + " " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ();
                 String holderDesc = holder != null
@@ -135,14 +149,130 @@ public final class AnimalRiteService {
         if (!animal.teleport(top.clone().add(0, 0.5, 0))) {
             return Bind.TOO_FAR;
         }
+        long now = clock.getAsLong();
         long expires = now + AnimalConfig.bindSeconds() * 1000L;
         animal.setAI(false);
         // Saved on the animal so an unload, crash or restart can never leave it frozen for good.
         animal.getPersistentDataContainer().set(boundKey(), PersistentDataType.LONG, expires);
         BloodFx.play("animal_bound", top, player);
         BOUND.put(animal.getUniqueId(), new Bound(player.getUniqueId(), character, altar.getId(),
-                expires, owners, from, stolen, 0, false));
+                expires, judged, now, 0, false, false));
         return Bind.OK;
+    }
+
+    /** Whether the stone wants this animal, one of its kinds, from this mage now; and whose it is. */
+    private static Judged judge(Player player, BloodRecord record, Entity animal) {
+        List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
+        Set<String> from = HusbandryOwners.keys(animal.getUniqueId(), owners);
+        boolean stolen = HusbandryOwners.stolen(player, animal.getUniqueId(), owners);
+        Bind verdict = Bind.OK;
+        if (record.hasSpecies(speciesKey(animal))) {
+            verdict = Bind.KNOWN;
+        } else if (resting(record)) {
+            verdict = Bind.COOLDOWN;
+        } else if (AnimalConfig.requireStolen() && !stolen) {
+            verdict = Bind.NOT_STOLEN;
+        } else if (stolen && robbedEnough(record, from)) {
+            verdict = Bind.SAME_OWNER;
+        }
+        return new Judged(verdict, owners, from, stolen);
+    }
+
+    /** The stone is still drinking the last one (animal.cooldown_hours). */
+    private static boolean resting(BloodRecord record) {
+        return record.getLastAnimalAt() > 0
+                && clock.getAsLong() - record.getLastAnimalAt() < AnimalConfig.cooldownMillis();
+    }
+
+    /** The ritual knife put to an animal: binds it, or tells the mage why not. */
+    static Bind knife(Player player, LivingEntity animal) {
+        Bind result = bind(player, animal);
+        String reason = result.name().toLowerCase(Locale.ROOT);
+        WhisperService.tell(player, "blood.animal.bind." + reason);
+        if (result != Bind.OK) {
+            AltarService.logRefusal(player, animal.getLocation().getBlock(), "animal",
+                    reason + ", " + speciesKey(animal) + " " + animal.getUniqueId());
+        }
+        return result;
+    }
+
+    /** This player's altar while it waits for animals, or null. */
+    private static BloodAltar hungry(Player player) {
+        String character = BloodConfig.isEnabled() ? AltarService.currentCharacter(player) : null;
+        BloodRecord record = character != null ? BloodRecords.get(character) : null;
+        return record != null && record.getStage() == BloodStage.ANIMAL ? BloodAltars.ofCharacter(character) : null;
+    }
+
+    private static boolean inside(BloodAltar altar, Entity entity) {
+        return altar != null && AltarRoom.chamberOf(entity.getLocation().getBlock()) == altar;
+    }
+
+    /**
+     * In their own chamber a mage's blows never wound a loose animal the stone might take, which would
+     * only waste it: the ritual knife ties it down as a click with it does, and for any other weapon the
+     * voice asks for the knife.
+     */
+    static void onStrike(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity animal)
+                || !AnimalConfig.isSpecies(animal.getType()) || isBound(animal.getUniqueId())
+                || !inside(hungry(player), animal)) {
+            return;
+        }
+        event.setCancelled(true);
+        long now = clock.getAsLong();
+        if (BloodItems.is(player.getInventory().getItemInMainHand(), BloodItemKind.RITUAL_KNIFE)) {
+            if (knife(player, animal) == Bind.OK) {
+                BOUND.computeIfPresent(animal.getUniqueId(), (id, bound) -> bound.heldUntil(now + STRIKE_GAP_MILLIS));
+            }
+        } else if (now - WRONG_BLADE.getOrDefault(player.getUniqueId(), 0L) >= WRONG_BLADE_MILLIS) {
+            WRONG_BLADE.put(player.getUniqueId(), now);
+            WhisperService.tell(player, "blood.animal.use_knife");
+        }
+    }
+
+    /** What the mage's stone waits for next while it takes animals: ready, cooldown or bound; null if nothing. */
+    static String next(Player player, BloodRecord record) {
+        if (record.getStage() != BloodStage.ANIMAL) {
+            return null;
+        }
+        UUID animal = bindingOf(player.getUniqueId());
+        if (animal != null) {
+            return BOUND.get(animal).cutAt() > 0 ? null : "bound";
+        }
+        return resting(record) ? "cooldown" : "ready";
+    }
+
+    /** True the first time this is asked for the mage since they came. */
+    private static boolean first(Player player, String what, Entity animal) {
+        return TOLD.computeIfAbsent(player.getUniqueId(), id -> new HashSet<>()).add(what + animal.getUniqueId());
+    }
+
+    /** A mage who has come to their chamber with an animal hears once whether the stone wants it, or why not. */
+    private static void greet(Player player) {
+        BloodAltar altar = hungry(player);
+        if (!inside(altar, player) || bindingOf(player.getUniqueId()) != null) {
+            return;
+        }
+        BloodRecord record = BloodRecords.get(altar.getOwnerCharacter());
+        Set<String> told = TOLD.getOrDefault(player.getUniqueId(), Set.of());
+        Bind said = null;
+        int reach = AltarRoom.size();
+        for (Entity entity : player.getNearbyEntities(reach, reach, reach)) {
+            if (!AnimalConfig.isSpecies(entity.getType()) || told.contains(ARRIVED + entity.getUniqueId())
+                    || isBound(entity.getUniqueId()) || !inside(altar, entity)) {
+                continue;
+            }
+            Bind verdict = judge(player, record, entity).verdict();
+            if (said == null) {
+                said = verdict;
+                WhisperService.tell(player, verdict == Bind.OK ? "blood.animal.arrived"
+                        : "blood.animal.bind." + verdict.name().toLowerCase(Locale.ROOT));
+            }
+            if (verdict == said) {
+                // One word for all of a kind; what is said of the others follows a second later.
+                first(player, ARRIVED, entity);
+            }
+        }
     }
 
     /**
@@ -166,8 +296,7 @@ public final class AnimalRiteService {
         if (!AnimalConfig.isSpecies(animal.getType()) || record.hasSpecies(speciesKey(animal))) {
             return false;
         }
-        long now = clock.getAsLong();
-        if (record.getLastAnimalAt() > 0 && now - record.getLastAnimalAt() < AnimalConfig.cooldownMillis()) {
+        if (resting(record)) {
             return false;
         }
         if (bindingOf(player.getUniqueId()) != null || isBound(animal.getUniqueId())) {
@@ -184,18 +313,21 @@ public final class AnimalRiteService {
         return most > 0 && from.stream().anyMatch(key -> record.getRobbed(key) >= most);
     }
 
-    /** A mage leading off an animal the stone would refuse for its owner hears so before the long way down. */
+    /**
+     * A mage who takes the lead of someone else's animal hears once whether the stone wants it, before the
+     * long way down. Their own and wild animals stay silent, so ordinary farming gives nothing away.
+     */
     static void onLeash(Player player, Entity animal) {
         BloodRecord record = BloodRecords.get(AltarService.currentCharacter(player));
-        if (record == null || record.getStage() != BloodStage.ANIMAL || !AnimalConfig.isSpecies(animal.getType())
-                || record.hasSpecies(speciesKey(animal))) {
+        if (record == null || record.getStage() != BloodStage.ANIMAL || !AnimalConfig.isSpecies(animal.getType())) {
             return;
         }
-        List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
-        if (HusbandryOwners.stolen(player, animal.getUniqueId(), owners)
-                && robbedEnough(record, HusbandryOwners.keys(animal.getUniqueId(), owners))) {
-            WhisperService.tell(player, "blood.animal.bind.same_owner");
+        Judged judged = judge(player, record, animal);
+        if (!judged.stolen() || judged.verdict() == Bind.OK && hungry(player) == null || !first(player, LEASHED, animal)) {
+            return;
         }
+        WhisperService.tell(player, judged.verdict() == Bind.OK ? "blood.animal.wanted"
+                : "blood.animal.bind." + judged.verdict().name().toLowerCase(Locale.ROOT));
     }
 
     static String speciesKey(Entity animal) {
@@ -231,10 +363,15 @@ public final class AnimalRiteService {
             event.setCancelled(true);
             return;
         }
+        long now = clock.getAsLong();
+        if (now < bound.cutFrom()) {
+            event.setCancelled(true);
+            return;
+        }
         Player mage = (Player) event.getDamager();
         // A scratch: the animal flinches, but it is the bleeding that takes it.
         event.setDamage(0.01);
-        BOUND.put(event.getEntity().getUniqueId(), bound.cut(clock.getAsLong()));
+        BOUND.put(event.getEntity().getUniqueId(), bound.cut(now));
         BloodFx.play("animal_cut", event.getEntity().getLocation(), mage);
         WhisperService.tell(mage, "blood.animal.cut");
         if (!AnimalConfig.music().isEmpty()) {
@@ -300,11 +437,18 @@ public final class AnimalRiteService {
             return;
         }
         Bound bound = BOUND.remove(animal.getUniqueId());
-        Player mage = bound != null ? Bukkit.getPlayer(bound.mage()) : null;
+        Player mage = bound != null ? Bukkit.getPlayer(bound.mage()) : wasted(animal);
         if (mage != null) {
             silence(mage);
             mage.sendMessage(Messages.get("blood.animal.spoiled"));
         }
+    }
+
+    /** The mage who killed a loose animal of the stone's kinds in their own chamber, or null. */
+    private static Player wasted(LivingEntity animal) {
+        Player killer = animal.getKiller();
+        return killer != null && AnimalConfig.isSpecies(animal.getType()) && inside(hungry(killer), animal)
+                ? killer : null;
     }
 
     /** The rite is over for the animal: it dies on the stone, drained. */
@@ -325,8 +469,8 @@ public final class AnimalRiteService {
             return;
         }
         record.addSpecies(speciesKey(animal));
-        if (bound.stolen()) {
-            bound.from().forEach(record::addRobbed);
+        if (bound.judged().stolen()) {
+            bound.judged().from().forEach(record::addRobbed);
         }
         record.setLastAnimalAt(clock.getAsLong());
         boolean done = record.getSpecies().size() >= AnimalConfig.speciesRequired();
@@ -344,12 +488,12 @@ public final class AnimalRiteService {
         if (done) {
             BloodFx.play("blood_knife_given", center, mage);
         }
-        if (bound.stolen()) {
+        if (bound.judged().stolen()) {
             if (HusbandryOwners.missed(animal.getUniqueId())) {
                 // Its keepers were told when it was led off; a second word would set this theft apart.
                 StolenClues.forget(animal);
             } else {
-                StolenClues.leave(animal, bound.owners(), center);
+                StolenClues.leave(animal, bound.judged().owners(), center);
             }
         }
         WhisperService.tell(mage, done ? "blood.animal.complete" : "blood.animal.accepted");
@@ -394,7 +538,18 @@ public final class AnimalRiteService {
                 BloodFx.play("animal_escaped", animal.getLocation());
                 continue;
             }
+            if (!bound.warned() && AnimalConfig.bindSeconds() * 1000L > SLIPPING_MILLIS
+                    && bound.expiresAt() - now <= SLIPPING_MILLIS) {
+                entry.setValue(bound.warn());
+                Player mage = Bukkit.getPlayer(bound.mage());
+                if (mage != null) {
+                    WhisperService.tell(mage, "blood.animal.slipping");
+                }
+            }
             BloodFx.play("animal_binding", animal.getLocation());
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            greet(player);
         }
     }
 
@@ -429,6 +584,11 @@ public final class AnimalRiteService {
         if (AnimalConfig.heartbeats().contains(second)) {
             BloodFx.play("animal_heartbeat", animal.getLocation(), mage);
         }
+        if (!bound.warned() && mage.getLocation().distance(center) > AnimalConfig.stayRange() - 1) {
+            bound = bound.warn();
+            entry.setValue(bound);
+            WhisperService.tell(mage, "blood.animal.stay");
+        }
         if (!bound.draining() && second * 2 >= AnimalConfig.bleedSeconds()) {
             entry.setValue(bound.halfway());
             WhisperService.tell(mage, "blood.animal.draining");
@@ -443,6 +603,8 @@ public final class AnimalRiteService {
             }
         }
         BOUND.clear();
+        TOLD.clear();
+        WRONG_BLADE.clear();
     }
 
     /** Freshly loaded animals still tagged from a binding that is over get their AI back. */
@@ -470,6 +632,8 @@ public final class AnimalRiteService {
 
     /** Lets this mage's animal go, e.g. when they leave; one already cut bleeds out, wasted. */
     public static void releaseFor(UUID mage) {
+        TOLD.remove(mage);
+        WRONG_BLADE.remove(mage);
         UUID animal = bindingOf(mage);
         if (animal == null) {
             return;

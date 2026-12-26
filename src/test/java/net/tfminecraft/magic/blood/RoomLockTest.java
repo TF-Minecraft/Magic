@@ -41,20 +41,6 @@ class RoomLockTest {
   BloodFixture fx;
   final BloodListener listener = new BloodListener();
 
-  static final String TEMPLATE = String.join("\n",
-      "placement:",
-      "  min_cover: 1",
-      "  cover_scan_height: 4",
-      "  room:",
-      "    template:",
-      "      floor: [STONE_BRICKS]",
-      "      walls: [COBBLESTONE, UNOBTAINIUM, WATER]",
-      "      ceiling: [ANDESITE]",
-      "      light: 40",
-      "      candles: { block: BLACK_CANDLE, count: 9 }",
-      "      altar_light: 6",
-      "");
-
   @BeforeEach
   void setup() {
     fx = new BloodFixture(temp);
@@ -71,89 +57,31 @@ class RoomLockTest {
   }
 
   @Test
-  void everyChamberIsLaidInTheTemplateWithItsWayInLeftOpen() throws Exception {
-    config(TEMPLATE);
-    assertEquals(15, RoomTemplate.light());
+  void theDesignsBlocksAndHeightComeFromTheConfig() throws Exception {
+    config(String.join("\n", "placement:", "  room:", "    design:", "      height: 1", "      altar_light: 40",
+        "      floor: [STONE_BRICKS]", "      walls: [COBBLESTONE, UNOBTAINIUM, WATER]", "      ceiling: [AIR]",
+        "      candle: [BLACK_CANDLE]", "      lantern: [SHROOMLIGHT]", ""));
+    assertEquals(3, BloodConfig.roomHeight());
+    assertEquals(15, RoomTemplate.altarLight());
     Block target = fx.room(0, 10, 0);
-    Block door = fx.world.getBlockAt(5, 10, 0);
-    door.setType(Material.AIR);
-    Block hole = fx.world.getBlockAt(2, 9, 2);
-    hole.setType(Material.AIR);
-    Block bedrock = fx.world.getBlockAt(-5, 11, 0);
-    bedrock.setType(Material.BEDROCK);
-
-    AltarRoom.Plan plan = AltarRoom.plan(target, null);
-    assertEquals(AltarRoom.Verdict.OK, plan.verdict());
-    assertTrue(plan.carve().isEmpty());
-    assertEquals(4, plan.lights().size());
-    assertEquals(Material.STONE_BRICKS, plan.lay().get(hole));
-    assertFalse(plan.lay().containsKey(door));
-    assertFalse(plan.lay().containsKey(bedrock));
-    plan.apply();
-    assertEquals(Material.STONE_BRICKS, fx.world.getBlockAt(0, 9, 3).getType());
-    assertEquals(Material.STONE_BRICKS, hole.getType());
-    assertEquals(Material.COBBLESTONE, fx.world.getBlockAt(5, 11, 0).getType());
-    assertEquals(Material.COBBLESTONE, fx.world.getBlockAt(-5, 9, -5).getType());
-    assertEquals(Material.ANDESITE, fx.world.getBlockAt(1, 13, 1).getType());
-    assertEquals(Material.AIR, door.getType());
-    assertEquals(Material.BEDROCK, bedrock.getType());
-    Block corner = fx.world.getBlockAt(4, 12, -4);
-    assertEquals(Material.LIGHT, corner.getType());
-    assertEquals(15, ((Levelled) corner.getBlockData()).getLevel());
-    Block candle = fx.world.getBlockAt(-4, 10, 4);
-    assertEquals(Material.BLACK_CANDLE, candle.getType());
-    assertEquals(4, ((org.bukkit.block.data.type.Candle) candle.getBlockData()).getCandles());
-    assertTrue(((org.bukkit.block.data.type.Candle) candle.getBlockData()).isLit());
+    AltarRoom.plan(target, BlockFace.EAST).apply();
+    assertEquals(Material.STONE_BRICKS, fx.world.getBlockAt(2, 9, 2).getType());
+    assertEquals(Material.COBBLESTONE, fx.world.getBlockAt(-5, 11, 1).getType());
+    assertEquals(Material.BLACK_CANDLE, fx.world.getBlockAt(-5, 11, 0).getType());
+    assertEquals(Material.SHROOMLIGHT, fx.world.getBlockAt(3, 12, 3).getType());
+    assertTrue(fx.world.getBlockAt(4, 13, 4).getType().name().endsWith("DEEPSLATE_BRICKS"), "an empty list is the built-in one");
     Block glow = target.getRelative(BlockFace.UP);
-    assertEquals(Material.LIGHT, glow.getType());
-    assertEquals(6, ((Levelled) glow.getBlockData()).getLevel());
+    assertEquals(15, ((Levelled) glow.getBlockData()).getLevel());
     BloodAltar altar = BloodAltar.create("g", "o", target, 0f, 1L);
     BloodAltars.add(altar);
     AltarService.purify(altar, "test");
     assertEquals(Material.AIR, glow.getType());
-    assertEquals(4, AltarRoom.corners(target).size());
-    assertTrue(AltarRoom.corners(target).contains(fx.world.getBlockAt(5, 10, 5)));
-  }
-
-  @Test
-  void waterOrLavaInOrAgainstTheChamberRefusesIt() throws Exception {
-    config(TEMPLATE);
-    Block target = fx.room(0, 10, 0);
-    Block door = fx.world.getBlockAt(5, 10, 0);
-    door.setType(Material.AIR);
-    fx.world.getBlockAt(6, 10, 0).setType(Material.WATER);
-    assertEquals(AltarRoom.Verdict.LIQUID, AltarRoom.plan(target, null).verdict());
-    fx.world.getBlockAt(6, 10, 0).setType(Material.STONE);
-    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, null).verdict());
-    fx.world.getBlockAt(-5, 11, 2).setType(Material.LAVA);
-    assertEquals(AltarRoom.Verdict.LIQUID, AltarRoom.plan(target, null).verdict());
-    fx.world.getBlockAt(-5, 11, 2).setType(Material.STONE);
-
-    BloodAltar rival = BloodAltar.create("r", "o", fx.pocket(30, 10, 30), 0f, 1L);
-    rival.getCorrupted().add(new BloodAltar.CorruptedBlock(0, 13, 0, "minecraft:stone", "NETHERRACK"));
-    BloodAltars.add(rival);
-    fx.world.getBlockAt(0, 13, 0).setType(Material.NETHERRACK);
-    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, null).verdict());
-    fx.world.getBlockAt(0, 13, 0).setType(Material.STONE);
-    BloodAltars.remove(rival);
-    BloodAltars.add(BloodAltar.create("r2", "o", fx.world.getBlockAt(-5, 10, -5), 0f, 1L));
-    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, null).verdict());
-    BloodAltars.clear();
-    BloodAltars.init(new BloodStore(temp.resolve("b2").toFile(), fx.logger));
-
-    // A floor hole holding something that must not move.
-    Block portal = fx.world.getBlockAt(1, 9, 1);
-    portal.setType(Material.END_PORTAL);
-    assertEquals(AltarRoom.Verdict.FIXTURE, AltarRoom.plan(target, null).verdict());
-    portal.setType(Material.STONE);
-    AltarRegions.setQuery(location -> location.getBlockX() == -5 ? List.of("claim") : List.of());
-    assertEquals(AltarRoom.Verdict.REGION, AltarRoom.plan(target, null).verdict());
   }
 
   @Test
   void liquidsNeverRunIntoAChamberAndBlastsSpareItsWalls() {
     Block target = fx.room(0, 10, 0);
-    int edge = AltarRoom.lockRadius();
+    int edge = BloodConfig.lockGate();
     Block door = fx.world.getBlockAt(edge, 10, 2);
     Block outside = fx.world.getBlockAt(edge + 1, 10, 2);
     Block faraway = fx.world.getBlockAt(30, 10, 30);
@@ -179,22 +107,38 @@ class RoomLockTest {
 
   @Test
   void theChamberIsLockedToAllButStaff() throws Exception {
-    config("corruption:\n  levels:\n    0: { radius: 2, max_blocks: 4 }\n    5: { radius: 7, max_blocks: 70 }\n");
-    assertEquals(7, CorruptionConfig.maxRadius());
-    assertEquals(7, AltarRoom.lockRadius());
     Block target = fx.room(0, 10, 0);
     BloodAltar altar = BloodAltar.create(BloodFixture.id("mage"), "o", target, 0f, 1L);
     BloodAltars.add(altar);
-    assertSame(altar, AltarRoom.lockedBy(fx.world.getBlockAt(7, 7, -7)));
-    assertSame(altar, AltarRoom.lockedBy(fx.world.getBlockAt(-7, 13, 7)));
-    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(8, 10, 0)));
-    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(0, 10, -8)));
-    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(0, 6, 0)));
-    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(0, 14, 0)));
+    // Placed before gates were recorded: the gate side's depth all round.
+    assertSame(altar, AltarRoom.lockedBy(fx.world.getBlockAt(8, 4, -8)));
+    assertSame(altar, AltarRoom.lockedBy(fx.world.getBlockAt(-8, 18, 8)));
+    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(9, 10, 0)));
+    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(0, 10, -9)));
+    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(0, 3, 0)));
+    assertNull(AltarRoom.lockedBy(fx.world.getBlockAt(0, 19, 0)));
+    for (BlockFace gate : AltarRoom.SIDES) {
+      altar.setGate(gate);
+      BlockFace aside = gate.getModX() == 0 ? BlockFace.EAST : BlockFace.SOUTH;
+      assertSame(altar, AltarRoom.lockedBy(target.getRelative(gate, 8).getRelative(aside, 10)));
+      assertNull(AltarRoom.lockedBy(target.getRelative(gate, 9)));
+      assertSame(altar, AltarRoom.lockedBy(target.getRelative(gate, -10).getRelative(aside, -10)));
+      assertNull(AltarRoom.lockedBy(target.getRelative(gate, -11)));
+      assertNull(AltarRoom.lockedBy(target.getRelative(aside, 11)));
+      assertEquals(4, AltarRoom.corners(target, gate).stream().filter(at -> AltarRoom.lockedBy(at) == altar).count());
+      assertEquals(0, AltarRoom.corners(target, gate).stream().map(at -> at.getRelative(aside, 21)).filter(at -> AltarRoom.lockedBy(at) != null).count());
+    }
+    // The chamber itself, where the voices speak, is smaller than the rock locked around it.
+    assertSame(altar, AltarRoom.chamberOf(fx.world.getBlockAt(5, 7, -5)));
+    assertNull(AltarRoom.chamberOf(fx.world.getBlockAt(8, 10, 0)));
+    assertNull(AltarRoom.chamberOf(fx.world.getBlockAt(0, 10, 8)));
+    assertNull(AltarRoom.chamberOf(fx.world.getBlockAt(0, 16, 0)));
+    assertNull(AltarRoom.chamberOf(fx.world.getBlockAt(0, 6, 0)));
     org.mockbukkit.mockbukkit.world.WorldMock elsewhere = new org.mockbukkit.mockbukkit.world.WorldMock();
     elsewhere.setName("elsewhere");
     fx.server.addWorld(elsewhere);
     assertNull(AltarRoom.lockedBy(elsewhere.getBlockAt(0, 10, 0)));
+    assertNull(AltarRoom.chamberOf(elsewhere.getBlockAt(0, 10, 0)));
 
     PlayerMock mage = fx.player("mage");
     Block wall = fx.world.getBlockAt(5, 11, 0);
@@ -280,11 +224,11 @@ class RoomLockTest {
     PlayerMock player = fx.player("mage");
     fx.record("mage", BloodStage.ANIMAL);
     Block target = fx.room(0, 10, 0);
-    Set<Integer> denied = Set.of(5);
+    Set<Integer> denied = Set.of(8);
     fx.server.getPluginManager().registerEvents(new Listener() {
       @EventHandler
       public void onPlace(BlockPlaceEvent event) {
-        if (denied.contains(event.getBlock().getX()) && event.getBlock().getZ() == -5) {
+        if (denied.contains(event.getBlock().getX()) && event.getBlock().getZ() == -10) {
           event.setCancelled(true);
         }
       }
@@ -295,12 +239,50 @@ class RoomLockTest {
   }
 
   @Test
-  void badTemplateEntriesAreSkipped() throws Exception {
-    config("placement:\n  room:\n    template:\n      floor: [AIR]\n      light: -3\n      candles: { block: STONE }\n");
-    assertNull(RoomTemplate.candle());
-    assertFalse(RoomTemplate.hasFloor());
-    assertEquals(0, RoomTemplate.light());
-    assertNull(RoomTemplate.wall(new java.util.Random()));
-    assertNull(RoomTemplate.ceiling(new java.util.Random()));
+  void theLocksReachComesFromTheConfig() throws Exception {
+    config("placement:\n  room:\n    lock: { sides: 12, gate: -1, above: 3, below: 1 }\n");
+    assertEquals(List.of(12, 0, 3, 1), List.of(BloodConfig.lockSides(), BloodConfig.lockGate(),
+        BloodConfig.lockAbove(), BloodConfig.lockBelow()));
+  }
+
+  @Test
+  void handsLeaveTheChambersCandlesAlone() {
+    PlayerMock mage = fx.player("mage");
+    BloodAltars.add(BloodAltar.create(BloodFixture.id("mage"), "o", fx.room(0, 10, 0), 0f, 1L));
+    Block candle = fx.world.getBlockAt(-5, 11, 0);
+    candle.setType(Material.CANDLE);
+    Block outside = fx.world.getBlockAt(20, 10, 20);
+    outside.setType(Material.CANDLE);
+    assertTrue(clicked(mage, candle).isCancelled());
+    assertFalse(clicked(mage, outside).isCancelled());
+    mage.addAttachment(MockBukkit.createMockPlugin(), BloodListener.BYPASS, true);
+    assertFalse(clicked(mage, candle).isCancelled());
+  }
+
+  org.bukkit.event.player.PlayerInteractEvent clicked(PlayerMock player, Block block) {
+    var event = new org.bukkit.event.player.PlayerInteractEvent(player,
+        org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK, null, block, BlockFace.UP, EquipmentSlot.HAND);
+    listener.onInteract(event);
+    return event;
+  }
+
+  @Test
+  void pistonsNeitherPushInNorPullOut() {
+    BloodAltars.add(BloodAltar.create("m", "o", fx.room(0, 10, 0), 0f, 1L));
+    Block piston = fx.world.getBlockAt(10, 10, 0);
+    Block pushed = fx.world.getBlockAt(9, 10, 0);
+    var in = new org.bukkit.event.block.BlockPistonExtendEvent(piston, List.of(pushed), BlockFace.WEST);
+    listener.onPistonExtend(in);
+    assertTrue(in.isCancelled());
+    var arm = new org.bukkit.event.block.BlockPistonExtendEvent(pushed, List.of(), BlockFace.WEST);
+    listener.onPistonExtend(arm);
+    assertTrue(arm.isCancelled());
+    var away = new org.bukkit.event.block.BlockPistonExtendEvent(fx.world.getBlockAt(20, 10, 0),
+        List.of(fx.world.getBlockAt(21, 10, 0)), BlockFace.EAST);
+    listener.onPistonExtend(away);
+    assertFalse(away.isCancelled());
+    var back = new org.bukkit.event.block.BlockPistonRetractEvent(piston, List.of(pushed), BlockFace.EAST);
+    listener.onPistonRetract(back);
+    assertTrue(back.isCancelled());
   }
 }

@@ -1,40 +1,42 @@
 package net.tfminecraft.magic.blood;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.logging.Logger;
 
 import org.bukkit.Material;
-import org.bukkit.Tag;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Candle;
+import org.bukkit.block.data.type.Lantern;
+import org.bukkit.block.data.type.Stairs;
 import org.bukkit.configuration.ConfigurationSection;
 
+import net.tfminecraft.magic.blood.ChamberShape.Part;
+
 /**
- * The chamber every altar lays around itself (placement.room.template), the same for everyone:
- * the floor, walls and ceiling in these blocks (an entry repeated weighs more) and hidden light
- * in the four top corners. An empty list leaves that part of the room as it was.
+ * The blocks every altar's chamber is laid in (placement.room.design), the same for everyone: a list per
+ * part of the {@link ChamberShape}, an entry repeated weighing more. A missing or empty list means the
+ * built-in blocks.
  */
 public final class RoomTemplate {
 
-    private static List<Material> floor = List.of();
-    private static List<Material> walls = List.of();
-    private static List<Material> ceiling = List.of();
-    private static int light = 0;
-    private static Material candle;
-    private static int candles = 0;
-    private static int altarLight = 0;
+    private static final int ALTAR_LIGHT = 7;
+    private static final int CANDLES = 3;
+
+    private static final Map<Part, List<Material>> BLOCKS = new EnumMap<>(Part.class);
+    private static int altarLight = ALTAR_LIGHT;
 
     private RoomTemplate() {}
 
     static void reset() {
-        floor = List.of();
-        walls = List.of();
-        ceiling = List.of();
-        light = 0;
-        candle = null;
-        candles = 0;
-        altarLight = 0;
+        BLOCKS.clear();
+        altarLight = ALTAR_LIGHT;
     }
 
     static void load(ConfigurationSection section, Logger log) {
@@ -42,28 +44,13 @@ public final class RoomTemplate {
         if (section == null) {
             return;
         }
-        floor = solids(section.getStringList("floor"), "floor", log);
-        walls = solids(section.getStringList("walls"), "walls", log);
-        ceiling = solids(section.getStringList("ceiling"), "ceiling", log);
-        light = Math.max(0, Math.min(15, section.getInt("light", 0)));
-        altarLight = Math.max(0, Math.min(15, section.getInt("altar_light", 0)));
-        String raw = section.getString("candles.block", "");
-        Material type = raw.isBlank() ? null : Material.matchMaterial(raw.trim().toUpperCase(Locale.ROOT));
-        if (type != null && Tag.CANDLES.isTagged(type)) {
-            candle = type;
-            candles = Math.max(1, Math.min(4, section.getInt("candles.count", 3)));
-        } else if (!raw.isBlank()) {
-            log.warning("[Magic] blood magic config placement.room.template.candles.block: '" + raw + "' is not a candle");
+        altarLight = Math.max(0, Math.min(15, section.getInt("altar_light", ALTAR_LIGHT)));
+        for (Part part : Part.values()) {
+            List<Material> listed = part.key != null ? solids(section.getStringList(part.key), part, log) : List.of();
+            if (!listed.isEmpty()) {
+                BLOCKS.put(part, listed);
+            }
         }
-    }
-
-    /** The candle stood lit in the four floor corners, or null for none. */
-    static Material candle() {
-        return candle;
-    }
-
-    static int candles() {
-        return candles;
     }
 
     /** Light level glowing from the altar (an unseen light just above it); 0 for none. */
@@ -71,13 +58,14 @@ public final class RoomTemplate {
         return altarLight;
     }
 
-    private static List<Material> solids(List<String> raw, String part, Logger log) {
+    private static List<Material> solids(List<String> raw, Part part, Logger log) {
         List<Material> out = new ArrayList<>();
         for (String name : raw) {
             Material material = Material.matchMaterial(name.trim().toUpperCase(Locale.ROOT));
-            if (material == null || !material.isBlock() || !material.isSolid()) {
-                log.warning("[Magic] blood magic config placement.room.template." + part + ": '" + name
-                        + "' is not a solid block");
+            boolean small = part == Part.CANDLE || part == Part.LANTERN;
+            if (material == null || !material.isBlock() || !small && !material.isSolid()) {
+                log.warning("[Magic] blood magic config placement.room.design." + part.key + ": '" + name
+                        + "' is not a block that can stand there");
                 continue;
             }
             out.add(material);
@@ -85,29 +73,21 @@ public final class RoomTemplate {
         return List.copyOf(out);
     }
 
-    static boolean hasFloor() {
-        return !floor.isEmpty();
+    /** A block for this part, turned as it stands in the chamber: outward is the way away from the altar. */
+    static BlockData block(Part part, BlockFace outward, Random random) {
+        List<Material> from = BLOCKS.getOrDefault(part, part.blocks);
+        return turned(from.get(random.nextInt(from.size())).createBlockData(), outward);
     }
 
-    /** A floor block, or null when the template has no floor. */
-    static Material floor(Random random) {
-        return pick(floor, random);
-    }
-
-    static Material wall(Random random) {
-        return pick(walls, random);
-    }
-
-    static Material ceiling(Random random) {
-        return pick(ceiling, random);
-    }
-
-    /** Light level of the hidden lights in the top corners; 0 for none. */
-    static int light() {
-        return light;
-    }
-
-    private static Material pick(List<Material> from, Random random) {
-        return from.isEmpty() ? null : from.get(random.nextInt(from.size()));
+    static BlockData turned(BlockData data, BlockFace outward) {
+        if (data instanceof Stairs stairs) {
+            stairs.setHalf(Bisected.Half.TOP);
+            stairs.setFacing(outward);
+        } else if (data instanceof Lantern lantern) {
+            lantern.setHanging(true);
+        } else if (data instanceof Candle candle) {
+            candle.setCandles(CANDLES);
+        }
+        return data;
     }
 }

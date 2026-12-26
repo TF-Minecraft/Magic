@@ -32,7 +32,6 @@ import org.bukkit.block.data.Ageable;
 public final class AltarCorruption {
 
     private static final int ATTEMPTS = 24;
-    private static final int MAX_HEIGHT_REACH = 3;
     private static final BlockFace[] FACES = {
         BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
     };
@@ -68,7 +67,7 @@ public final class AltarCorruption {
 
     private static boolean changeOne(BloodAltar altar, Block center, int radius, List<CorruptionConfig.Rule> rules,
             boolean full) {
-        int height = Math.min(radius, MAX_HEIGHT_REACH);
+        int height = Math.min(radius, BloodConfig.roomHeight() + 1);
         Block above = center.getRelative(BlockFace.UP);
         Set<Long> turned = new HashSet<>();
         for (BloodAltar.CorruptedBlock entry : altar.getCorrupted()) {
@@ -207,6 +206,11 @@ public final class AltarCorruption {
 
     /** Whether an altar changed this block and it still is what the altar made it. */
     public static boolean isCorrupted(Block block) {
+        return changedBy(block) != null;
+    }
+
+    /** The altar that changed this block, while it still is what that altar made it, or null. */
+    static BloodAltar changedBy(Block block) {
         String world = block.getWorld().getName();
         for (BloodAltar altar : BloodAltars.all()) {
             if (!world.equals(altar.getWorld())) {
@@ -214,11 +218,11 @@ public final class AltarCorruption {
             }
             for (BloodAltar.CorruptedBlock entry : altar.getCorrupted()) {
                 if (entry.x() == block.getX() && entry.y() == block.getY() && entry.z() == block.getZ()) {
-                    return block.getType().name().equals(entry.placed());
+                    return block.getType().name().equals(entry.placed()) ? altar : null;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     /** Puts back every journalled block that still is what the altar made it, newest first. */

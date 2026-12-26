@@ -362,7 +362,7 @@ public final class WhisperService {
         if (altar == null) {
             return !WhisperConfig.requireAlone() || alone(player);
         }
-        if (AltarRoom.lockedBy(player.getLocation().getBlock()) != altar) {
+        if (AltarRoom.chamberOf(player.getLocation().getBlock()) != altar) {
             return false;
         }
         if (record.getStage() != BloodStage.ANIMAL) {
@@ -421,10 +421,13 @@ public final class WhisperService {
     /**
      * A blood message; one written as {god}... or {self}... is said in that voice's colours, and
      * {stone}... (narration of the stone) in the colours of whoever speaks to the mage now: the god,
-     * or after refusing him, their own self.
+     * or after refusing him, their own self. Values: placeholder names, each followed by its value.
      */
-    public static void tell(Player player, String key) {
+    public static void tell(Player player, String key, String... values) {
         String raw = Messages.getRaw(key);
+        for (int i = 0; i < values.length; i += 2) {
+            raw = raw.replace("{" + values[i] + "}", values[i + 1]);
+        }
         if (raw != null && raw.startsWith("{stone}")) {
             String character = AltarService.currentCharacter(player);
             BloodRecord record = character != null ? BloodRecords.get(character) : null;
@@ -439,7 +442,7 @@ public final class WhisperService {
                 return;
             }
         }
-        player.sendMessage(Messages.get(key));
+        player.sendMessage(Messages.get(key, values));
     }
 
     public static WhisperConfig.Speaker speaker(BloodRecord record) {

@@ -44,31 +44,45 @@ placement:
   deny_regions: true
   allowed_regions: []
   # The altar is also a meditation circle, sat on in the middle of the eight pedestals (config.yml
-  # meditation.cardinal_offset / diagonal_offset, 4 and 3). Placing it lays its chamber: open floor out
-  # to the farthest pedestal on every side (9 by 9 by default), height blocks high, and the floor, the
-  # walls around it and the ceiling relaid in the template blocks so every chamber starts the same.
-  # Openings in the walls and ceiling (the way in), doors among them, stay as they are. If more than
-  # max_changes blocks would be carved or filled, or the room would hit or open onto water or lava, a
-  # container, unbreakable blocks, another altar, claimed ground or open sky, the stone refuses, says why
-  # and shows the mage the chamber's outline.
-  # Then the chamber, out to the corruption's farthest reach, is locked: nobody but staff
-  # (magic.blood.bypass) may place, break or hang anything there. The room stays when the altar is purified.
+  # meditation.cardinal_offset / diagonal_offset, 4 and 3). Placing it builds its chamber around it, the
+  # same for everyone: 9 by 9 inside, corner pillars, a ring in the floor joining the pedestals, a ceiling
+  # one block higher over the middle and seven candle niches, one lit for each kind of animal given. It is
+  # closed on every side but the gate, 5 wide, on the side with the biggest way in (none = behind the
+  # mage), with a passage 3 deep cleared behind it. If it would hit water or lava, a container, a door or
+  # other fixture, bedrock, another altar's ground, claimed ground or open sky, the stone refuses, says why
+  # and shows the mage the chamber's outline and the block in the way. The room stays when the altar is
+  # purified. /magic blood altar rebuild <player|altar id> builds it anew around an altar already placed.
   room:
     enabled: true
-    height: 3
-    max_changes: 330
-    # Blocks the chamber is laid in (repeat an entry to weigh it). Keep them blocks the corruption turns
-    # (corruption.yml convert) so the room still reddens. An empty list leaves that part as it was.
-    # candles: { block: <candle>, count: 1-4 } stands a lit cluster in each floor corner (none by default:
-    # candles come with the corruption and on the altar itself; red ones count toward a bloodmagic shrine).
-    # altar_light: the stone glows (an unseen light just above it). light: hidden light in the four top
-    # corners. Levels 0-15, 0 for none.
-    template:
-      floor: [STONE_BRICKS, STONE_BRICKS, STONE_BRICKS, CRACKED_STONE_BRICKS, STONE]
-      walls: [STONE, STONE, STONE, COBBLESTONE, ANDESITE]
-      ceiling: [STONE, STONE, STONE, COBBLESTONE]
+    # The ground nobody but staff (magic.blood.bypass) may place, break or hang anything in, in blocks from
+    # the altar: sides (every side but the gate's), gate, above and below. Keep gate at 8 with the default
+    # pedestal offsets: the cleared passage ends there, so a mage who dug no way in yet can dig on from it.
+    # An altar placed before this was recorded uses gate on all four sides until it is rebuilt.
+    lock:
+      sides: 10
+      gate: 8
+      above: 8
+      below: 6
+    # height: of the walls (3-8); the middle of the ceiling is one higher. Then the blocks of each part
+    # (repeat an entry to weigh it; an empty list uses the built-in blocks). Keep the full blocks ones the
+    # corruption turns (corruption.yml convert) so the room still reddens, and out of the bloodmagic lists
+    # in artifacts/shrines.yml, or every chamber counts as a shrine from the start. vault takes stairs.
+    # altar_light: the stone glows (an unseen light just above it), 0-15, 0 for none.
+    design:
+      height: 4
       altar_light: 7
-      light: 0
+      floor: [DEEPSLATE_TILES, DEEPSLATE_TILES, DEEPSLATE_TILES, CRACKED_DEEPSLATE_TILES]
+      ring: [POLISHED_BLACKSTONE]
+      base: [POLISHED_DEEPSLATE]
+      walls: [DEEPSLATE_BRICKS, DEEPSLATE_BRICKS, DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS]
+      cornice: [DEEPSLATE_TILES]
+      ceiling: [DEEPSLATE_BRICKS, DEEPSLATE_BRICKS, DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS]
+      keystone: [CHISELED_DEEPSLATE]
+      pillar: [POLISHED_BASALT]
+      pillar_end: [CHISELED_DEEPSLATE]
+      vault: [DEEPSLATE_BRICK_STAIRS]
+      lantern: [LANTERN]
+      candle: [CANDLE]
   # How often (minutes) altars of dead owners are checked and purified.
   purify_check_minutes: 10
 

@@ -172,7 +172,7 @@ public final class QuestionService {
     }
 
     static boolean inChamber(Player player, String altarId) {
-        BloodAltar altar = AltarRoom.lockedBy(player.getLocation().getBlock());
+        BloodAltar altar = AltarRoom.chamberOf(player.getLocation().getBlock());
         return altar != null && altar.getId().equals(altarId);
     }
 

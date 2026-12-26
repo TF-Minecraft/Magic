@@ -7,102 +7,116 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.TileState;
-import org.bukkit.block.data.Levelled;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Levelled;
+import org.bukkit.block.data.type.Candle;
 import org.bukkit.block.data.type.Door;
 import org.bukkit.block.data.type.Gate;
 import org.bukkit.block.data.type.TrapDoor;
-import org.bukkit.block.data.type.Candle;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 
-import net.tfminecraft.magic.meditation.MeditationCache;
+import net.tfminecraft.magic.blood.ChamberShape.Frame;
+import net.tfminecraft.magic.blood.ChamberShape.Part;
 
 /**
  * The altar is also a meditation circle, sat on in the middle of the eight pedestals (meditation
- * cardinal and diagonal offsets). Placing it lays its chamber: open floor out to the farthest pedestal
- * on every side, placement.room.height blocks high, with the floor, walls and ceiling relaid in the
- * room template so every chamber starts the same, and hidden light in the top corners. Openings in
- * the walls and ceiling (the way in) stay open. Too much rock, something that must not move, water or
- * lava in or against the room, claimed ground or opening the rock to the sky refuses the stone instead.
- * Afterwards the chamber, out to the corruption's reach, is locked: only staff may change its blocks.
+ * cardinal and diagonal offsets). Placing it builds its chamber around it (see {@link ChamberShape}):
+ * the same room for everyone, closed on every side but the gate. The gate opens on the side with the
+ * biggest way in, or without one behind the mage, and a short passage is cleared behind it. Something
+ * built that must not move, water or lava in or against the room, claimed ground or opening the rock to
+ * the sky refuses the stone instead. Afterwards the chamber and the ground around it are locked: only
+ * staff may change its blocks.
  */
 public final class AltarRoom {
 
     private static final BlockFace[] FACES = {
         BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
     };
-    private static final int LOCK_BELOW = 3;
+    static final List<BlockFace> SIDES = List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST);
+    /** Blocks under the altar's floor that still count as its chamber (see {@link #chamberOf}). */
+    private static final int CHAMBER_BELOW = 3;
 
     public enum Verdict {
         OK,
-        TOO_MUCH,
         /** Water or lava in or against the room. */
         LIQUID,
-        /** A container, a sign, furniture or anything else built that will not move. */
+        /** A container, a door, a sign, furniture or anything else built that will not move. */
         FIXTURE,
         /** Bedrock. */
         BEDROCK,
-        /** Another altar, or ground one has changed. */
+        /** Another altar, the ground it holds, or ground one has changed. */
         ALTAR,
         /** A protected region. */
         REGION,
-        SHALLOW,
-        /** The way down lets the sky look straight into the room. */
-        DAYLIGHT,
-        /** No way out: the chamber is locked once laid, so it needs a doorway two blocks high in a wall. */
-        SEALED
+        SHALLOW
     }
 
     /**
-     * What placing the altar would change: blocks carved to air, blocks laid, hidden lights in the top
-     * corners, lit candles in the floor corners, and the glow just above the altar (or null). A refusal
-     * may name the block that caused it.
+     * What placing the altar would change: blocks cleared to air, blocks laid, the glow just above the
+     * altar (or null) and the side its gate is on (null without a chamber). A refusal may name the block
+     * that caused it.
      */
-    public record Plan(Verdict verdict, List<Block> carve, Map<Block, Material> lay, List<Block> lights,
-            List<Block> candles, Block glow, Block cause) {
+    public record Plan(Verdict verdict, List<Block> carve, Map<Block, BlockData> lay, Block glow, Block cause,
+            BlockFace gate) {
         static Plan refused(Verdict verdict, Block cause) {
-            return new Plan(verdict, List.of(), Map.of(), List.of(), List.of(), null, cause);
+            return new Plan(verdict, List.of(), Map.of(), null, cause, null);
         }
 
         public void apply() {
             for (Block block : carve) {
-                block.setType(Material.AIR, false);
+                if (!block.isEmpty()) {
+                    block.setType(Material.AIR, false);
+                }
             }
-            for (Map.Entry<Block, Material> entry : lay.entrySet()) {
-                entry.getKey().setType(entry.getValue(), false);
-            }
-            for (Block block : lights) {
-                light(block, RoomTemplate.light());
-            }
-            for (Block block : candles) {
-                block.setType(RoomTemplate.candle(), false);
-                Candle data = (Candle) block.getBlockData();
-                data.setCandles(RoomTemplate.candles());
-                data.setLit(true);
-                block.setBlockData(data, false);
+            for (Map.Entry<Block, BlockData> entry : lay.entrySet()) {
+                entry.getKey().setBlockData(entry.getValue(), false);
             }
             if (glow != null) {
-                light(glow, RoomTemplate.altarLight());
+                glow.setType(Material.LIGHT, false);
+                Levelled data = (Levelled) glow.getBlockData();
+                data.setLevel(RoomTemplate.altarLight());
+                glow.setBlockData(data, false);
             }
         }
 
-        private static void light(Block block, int level) {
-            block.setType(Material.LIGHT, false);
-            Levelled data = (Levelled) block.getBlockData();
-            data.setLevel(level);
-            block.setBlockData(data, false);
+        /**
+         * Nobody is left inside the new stone: whoever stands where it closed is set down before the
+         * altar, and so is the mage who placed it if they are not in the open part of the chamber.
+         */
+        void settle(Block target, Player placer) {
+            if (gate == null) {
+                return;
+            }
+            int reach = ChamberShape.wall() + 1;
+            Location inside = target.getRelative(gate, 2).getLocation().clone().add(0.5, 0, 0.5);
+            for (Entity entity : target.getWorld().getNearbyEntities(target.getLocation(), reach, reach, reach)) {
+                Block feet = entity.getLocation().getBlock();
+                boolean shut = lay.containsKey(feet) || lay.containsKey(feet.getRelative(BlockFace.UP));
+                if (entity instanceof LivingEntity && (shut || entity.equals(placer) && !carve.contains(feet))) {
+                    Location spot = inside.clone();
+                    spot.setYaw(entity.getLocation().getYaw());
+                    spot.setPitch(entity.getLocation().getPitch());
+                    entity.teleport(spot);
+                }
+            }
         }
     }
+
+    /** The way in: its side, and how far the passage behind it reaches along the wall. */
+    private record Opening(BlockFace side, int score, int from, int to) {}
 
     private AltarRoom() {}
 
     /** Blocks from the altar to the room's edge: the farthest pedestal. */
     public static int halfWidth() {
-        return Math.max(MeditationCache.cardinalOffset, MeditationCache.diagonalOffset);
+        return ChamberShape.half();
     }
 
     /** The room's side, altar in the middle. */
@@ -110,112 +124,156 @@ public final class AltarRoom {
         return halfWidth() * 2 + 1;
     }
 
-    /**
-     * The plan for an altar at target. Floor holes take the template floor, or without one the stone
-     * the player stands on (else the altar's floor).
-     */
-    public static Plan plan(Block target, Block standingOn) {
+    /** The plan for an altar at target whose mage stands on this side of it. */
+    public static Plan plan(Block target, BlockFace behind) {
+        return plan(target, behind, null);
+    }
+
+    /** The same for an altar that already stands there (self): its own work is no obstacle. */
+    static Plan plan(Block target, BlockFace behind, BloodAltar self) {
         if (!BloodConfig.roomEnabled()) {
-            return new Plan(Verdict.OK, List.of(), Map.of(), List.of(), List.of(), null, null);
+            return new Plan(Verdict.OK, List.of(), Map.of(), null, null, null);
         }
-        int half = halfWidth();
+        Opening opening = opening(target, behind);
+        Frame frame = new Frame(target, opening.side());
+        int wall = ChamberShape.wall();
         int height = BloodConfig.roomHeight();
-        World world = target.getWorld();
         Random random = new Random(target.getX() * 341873128712L + target.getY() * 132897987541L + target.getZ());
-        Material holes = RoomTemplate.hasFloor() ? null : floorOf(standingOn, target.getRelative(0, -1, 0));
         List<Block> carve = new ArrayList<>();
-        Map<Block, Material> lay = new LinkedHashMap<>();
-        List<Block> lights = new ArrayList<>();
-        List<Block> candles = new ArrayList<>();
-        int filled = 0;
+        Map<Block, BlockData> lay = new LinkedHashMap<>();
         int thin = 0;
-        boolean doorway = false;
-        for (int dx = -half - 1; dx <= half + 1; dx++) {
-            for (int dz = -half - 1; dz <= half + 1; dz++) {
-                boolean inside = Math.abs(dx) <= half && Math.abs(dz) <= half;
-                int x = target.getX() + dx;
-                int z = target.getZ() + dz;
-                Block ground = world.getBlockAt(x, target.getY() - 1, z);
+        for (int u = -wall - 1; u <= wall + 1; u++) {
+            for (int v = -wall - 1; v <= wall + ChamberShape.PASSAGE; v++) {
+                if (ChamberShape.part(u, v, 1, opening.from(), opening.to()) == null) {
+                    continue;
+                }
+                Block ground = frame.at(u, v, -1);
                 if (AltarRegions.blocked(ground.getLocation())) {
                     return Plan.refused(Verdict.REGION, ground);
                 }
-                for (int dy = -1; dy <= height; dy++) {
-                    Block block = world.getBlockAt(x, target.getY() + dy, z);
-                    if (block.equals(target)) {
+                for (int dy = -1; dy <= height + 1; dy++) {
+                    Part part = ChamberShape.part(u, v, dy, opening.from(), opening.to());
+                    Block block = frame.at(u, v, dy);
+                    if (part == null || block.equals(target) || settled(part, block) || pedestal(self, block)) {
                         continue;
                     }
-                    if (inside && dy >= 0 && dy < height) {
-                        if (!block.isEmpty()) {
-                            if (!movable(block)) {
-                                return Plan.refused(obstacle(block), block);
-                            }
-                            carve.add(block);
-                        }
-                        boolean corner = Math.abs(dx) == half && Math.abs(dz) == half;
-                        if (corner && RoomTemplate.light() > 0 && dy == height - 1) {
-                            lights.add(block);
-                        }
-                        if (corner && RoomTemplate.candle() != null && dy == 0) {
-                            candles.add(block);
-                        }
-                        continue;
+                    Verdict refusal = obstacle(part, block, v >= wall, self);
+                    if (refusal != Verdict.OK) {
+                        return Plan.refused(refusal, block);
                     }
-                    // The shell: floor, ceiling and the wall ring around the room.
-                    if (block.isLiquid() || BloodAltars.at(block) != null || AltarCorruption.isCorrupted(block)) {
-                        return Plan.refused(obstacle(block), block);
-                    }
-                    boolean floor = inside && dy == -1;
-                    if (floor ? !block.getType().isSolid() : passable(block)) {
-                        if (floor) {
-                            if (!movable(block)) {
-                                return Plan.refused(obstacle(block), block);
-                            }
-                            lay.put(block, holes != null ? holes : RoomTemplate.floor(random));
-                            filled++;
-                        } else if (touchesLiquid(block)) {
-                            // An opening left in the wall or ceiling must not let water or lava in.
-                            return Plan.refused(Verdict.LIQUID, block);
-                        } else if (dy == 0 && Math.abs(dx) != Math.abs(dz)
-                                && passable(block.getRelative(0, 1, 0))) {
-                            doorway = true;
-                        }
-                        continue;
-                    }
-                    Material laid = floor ? RoomTemplate.floor(random)
-                            : inside ? RoomTemplate.ceiling(random) : RoomTemplate.wall(random);
-                    if (laid != null && movable(block)) {
-                        lay.put(block, laid);
+                    if (part == Part.OPEN) {
+                        carve.add(block);
+                    } else {
+                        lay.put(block, RoomTemplate.block(part, frame.outward(u, v >= wall ? 0 : v), random));
                     }
                 }
-                if (inside && BloodConfig.requireUnderground()
-                        && !AltarPlacement.covered(world, x, target.getY() + height - 1, z)) {
-                    // A narrow shaft down into the room is a way in, unless the sky looks down it.
-                    Block over = world.getBlockAt(x, target.getY() + height, z);
-                    if (++thin > BloodConfig.shaftColumns()) {
+                if (Math.max(Math.abs(u), Math.abs(v)) < wall && BloodConfig.requireUnderground()) {
+                    // A narrow shaft down into the room is closed again; a wide one opens the rock.
+                    Block over = frame.at(u, v, height + 1);
+                    if (!AltarPlacement.covered(over.getWorld(), over.getX(), over.getY(), over.getZ())
+                            && ++thin > BloodConfig.shaftColumns()) {
                         return Plan.refused(Verdict.SHALLOW, over);
-                    }
-                    if (over.getLightFromSky() > 0) {
-                        return Plan.refused(Verdict.DAYLIGHT, over);
                     }
                 }
             }
         }
-        if (carve.size() + filled > BloodConfig.roomMaxChanges()) {
-            return Plan.refused(Verdict.TOO_MUCH, null);
-        }
-        if (!doorway) {
-            return Plan.refused(Verdict.SEALED, null);
-        }
         Block glow = RoomTemplate.altarLight() > 0 ? target.getRelative(BlockFace.UP) : null;
-        return new Plan(Verdict.OK, List.copyOf(carve), Collections.unmodifiableMap(lay), List.copyOf(lights),
-                List.copyOf(candles), glow, null);
+        return new Plan(Verdict.OK, List.copyOf(carve), Collections.unmodifiableMap(lay), glow, null, opening.side());
     }
 
-    /** The four outer corners of the locked area at the altar's height, for the claim check. */
-    public static List<Block> corners(Block target) {
-        int edge = lockRadius();
-        return List.of(target.getRelative(edge, 0, edge), target.getRelative(edge, 0, -edge),
-                target.getRelative(-edge, 0, edge), target.getRelative(-edge, 0, -edge));
+    /**
+     * The side with the biggest way in: the one whose openings reach furthest out from the wall, then the
+     * one with the widest, then the one behind the mage.
+     */
+    private static Opening opening(Block target, BlockFace behind) {
+        Opening best = null;
+        for (BlockFace side : SIDES) {
+            Frame frame = new Frame(target, side);
+            int furthest = 0;
+            int columns = 0;
+            int from = 0;
+            int to = 0;
+            for (int u = -halfWidth(); u <= halfWidth(); u++) {
+                int open = 0;
+                while (open <= ChamberShape.PASSAGE && passable(frame.at(u, ChamberShape.wall() + open, 0))
+                        && passable(frame.at(u, ChamberShape.wall() + open, 1))) {
+                    open++;
+                }
+                if (open > furthest) {
+                    furthest = open;
+                    columns = 1;
+                    from = u;
+                    to = u;
+                } else if (open > 0 && open == furthest) {
+                    columns++;
+                    to = u;
+                }
+            }
+            int score = furthest * 100 + columns * 2 + (side == behind ? 1 : 0);
+            if (best == null || score > best.score()) {
+                best = new Opening(side, score, Math.min(from, -ChamberShape.GATE_HALF),
+                        Math.max(to, ChamberShape.GATE_HALF));
+            }
+        }
+        return best;
+    }
+
+    /** A spot that already is as it should be: the passage's floor, the back of a niche, bedrock in the walls. */
+    private static boolean settled(Part part, Block block) {
+        Material type = block.getType();
+        return part == Part.FLOOR_PATCH && type.isSolid() || part == Part.WALL_PATCH && type.isOccluding()
+                || type == Material.BEDROCK && !part.hollow();
+    }
+
+    /** One of this altar's own pedestals: furniture standing in barrier blocks at the ring's offsets. */
+    private static boolean pedestal(BloodAltar self, Block block) {
+        if (self == null || block.getType() != Material.BARRIER) {
+            return false;
+        }
+        for (int[] spot : AltarPedestals.ring()) {
+            if (block.getX() == self.getX() + spot[0] && block.getZ() == self.getZ() + spot[1]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Why this block cannot make way for the chamber, or OK. */
+    private static Verdict obstacle(Part part, Block block, boolean way, BloodAltar self) {
+        if (block.isLiquid() || way && part == Part.OPEN && !block.isEmpty() && touchesLiquid(block)) {
+            // The way in must not let water or lava in either.
+            return Verdict.LIQUID;
+        }
+        BloodAltar changed = AltarCorruption.changedBy(block);
+        BloodAltar locked = lockedBy(block);
+        if (changed != null && changed != self || locked != null && locked != self) {
+            return Verdict.ALTAR;
+        }
+        if (block.getType() == Material.BEDROCK) {
+            return Verdict.BEDROCK;
+        }
+        return movable(block) ? Verdict.OK : Verdict.FIXTURE;
+    }
+
+    /** Not unbreakable, a container or other block entity, nor a door, gate or trapdoor somebody hung. */
+    static boolean movable(Block block) {
+        Material type = block.getType();
+        BlockData data = block.getBlockData();
+        return type == Material.LIGHT || type.getHardness() >= 0 && !(block.getState() instanceof TileState)
+                && !(data instanceof Door || data instanceof Gate || data instanceof TrapDoor);
+    }
+
+    /** The four outer corners of the locked ground at the altar's height, for the claim check. */
+    static List<Block> corners(Block target, BlockFace gate) {
+        int side = BloodConfig.lockSides();
+        int out = BloodConfig.lockGate();
+        if (gate == null) {
+            return List.of(target.getRelative(out, 0, out), target.getRelative(out, 0, -out),
+                    target.getRelative(-out, 0, out), target.getRelative(-out, 0, -out));
+        }
+        Frame frame = new Frame(target, gate);
+        return List.of(frame.at(side, out, 0), frame.at(-side, out, 0), frame.at(side, -side, 0),
+                frame.at(-side, -side, 0));
     }
 
     static boolean touchesLiquid(Block block) {
@@ -227,29 +285,70 @@ public final class AltarRoom {
         return false;
     }
 
-    /** How far from an altar its chamber is locked: the room's walls, or the corruption's reach if further. */
-    static int lockRadius() {
-        return Math.max(halfWidth() + 1, CorruptionConfig.maxRadius());
-    }
-
-    /** The altar whose locked chamber holds this block, or null. */
+    /**
+     * The altar whose locked ground holds this block, or null: the chamber with a thick coat of rock on
+     * every side (placement.room.lock), less deep on the gate side so its passage leads out of it. An
+     * altar from before gates were recorded holds that lesser depth all round.
+     */
     public static BloodAltar lockedBy(Block block) {
-        int radius = lockRadius();
-        int above = Math.max(BloodConfig.roomHeight(), LOCK_BELOW);
-        String world = block.getWorld().getName();
         for (BloodAltar altar : BloodAltars.all()) {
-            if (world.equals(altar.getWorld())
-                    && Math.abs(block.getX() - altar.getX()) <= radius && Math.abs(block.getZ() - altar.getZ()) <= radius
-                    && block.getY() - altar.getY() >= -LOCK_BELOW && block.getY() - altar.getY() <= above) {
+            int dy = block.getY() - altar.getY();
+            if (altar.getWorld().equals(block.getWorld().getName())
+                    && dy >= -BloodConfig.lockBelow() && dy <= BloodConfig.lockAbove() && locks(altar, block)) {
                 return altar;
             }
         }
         return null;
     }
 
+    private static boolean locks(BloodAltar altar, Block block) {
+        int dx = block.getX() - altar.getX();
+        int dz = block.getZ() - altar.getZ();
+        int out = BloodConfig.lockGate();
+        BlockFace gate = altar.getGate();
+        if (gate == null) {
+            return Math.max(Math.abs(dx), Math.abs(dz)) <= out;
+        }
+        int side = BloodConfig.lockSides();
+        int forward = dx * gate.getModX() + dz * gate.getModZ();
+        int aside = Math.abs(dx * gate.getModZ() - dz * gate.getModX());
+        return aside <= side && forward <= out && forward >= -side;
+    }
+
+    /** The altar whose chamber (its rooms and walls, not the rock locked around them) holds this block, or null. */
+    public static BloodAltar chamberOf(Block block) {
+        int radius = Math.max(ChamberShape.wall(), CorruptionConfig.maxRadius());
+        for (BloodAltar altar : BloodAltars.all()) {
+            int dy = block.getY() - altar.getY();
+            if (altar.getWorld().equals(block.getWorld().getName())
+                    && Math.abs(block.getX() - altar.getX()) <= radius && Math.abs(block.getZ() - altar.getZ()) <= radius
+                    && dy >= -CHAMBER_BELOW && dy <= BloodConfig.roomHeight() + 1) {
+                return altar;
+            }
+        }
+        return null;
+    }
+
+    /** Lights this many of the altar's niche candles and puts the others out. */
+    static void light(BloodAltar altar, int lit) {
+        Block target = altar.block();
+        if (target == null || altar.getGate() == null) {
+            return;
+        }
+        int order = 0;
+        for (Block block : ChamberShape.niches(new Frame(target, altar.getGate()))) {
+            boolean burning = order++ < lit;
+            if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
+                    && block.getBlockData() instanceof Candle candle && candle.isLit() != burning) {
+                candle.setLit(burning);
+                block.setBlockData(candle, false);
+            }
+        }
+    }
+
     /**
-     * Open air or the like, or a door, gate or trapdoor that opens by hand: a way through that the chamber
-     * leaves as it is. Iron ones do not open by hand, and a barrel is Openable but no way anywhere.
+     * Open air or the like, or a door, gate or trapdoor that opens by hand: a way in. Iron ones do not
+     * open by hand, and a barrel is Openable but no way anywhere.
      */
     static boolean passable(Block block) {
         Material type = block.getType();
@@ -259,34 +358,5 @@ public final class AltarRoom {
         BlockData data = block.getBlockData();
         return type != Material.IRON_DOOR && type != Material.IRON_TRAPDOOR
                 && (data instanceof Door || data instanceof Gate || data instanceof TrapDoor);
-    }
-
-    /** Why a block the room cannot move stays where it is. */
-    static Verdict obstacle(Block block) {
-        if (block.isLiquid()) {
-            return Verdict.LIQUID;
-        }
-        if (BloodAltars.at(block) != null || AltarCorruption.isCorrupted(block)) {
-            return Verdict.ALTAR;
-        }
-        return block.getType() == Material.BEDROCK ? Verdict.BEDROCK : Verdict.FIXTURE;
-    }
-
-    /** Neither liquid, unbreakable, a container or other block entity, an altar nor what one changed. */
-    static boolean movable(Block block) {
-        if (block.isLiquid() || block.getType().getHardness() < 0 || block.getState() instanceof TileState) {
-            return false;
-        }
-        return BloodAltars.at(block) == null && !AltarCorruption.isCorrupted(block);
-    }
-
-    /** The first of these that makes a plain floor: solid, light-blocking, breakable, no block entity. */
-    static Material floorOf(Block... candidates) {
-        for (Block candidate : candidates) {
-            if (candidate != null && candidate.getType().isOccluding() && movable(candidate)) {
-                return candidate.getType();
-            }
-        }
-        return Material.STONE;
     }
 }
