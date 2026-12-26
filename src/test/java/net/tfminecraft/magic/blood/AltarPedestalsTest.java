@@ -350,48 +350,193 @@ class AltarPedestalsTest {
     seen.clear();
     assertEquals(8, AltarPedestals.place(altar, center));
     assertEquals(java.util.Set.of("4 5 180", "0 5 180", "-4 5 180", "-5 2 90", "-5 -2 90", "-4 -5 0", "0 -5 0", "4 -5 0"), seen);
-    assertTrue(AltarPedestals.spot(altar, fx.world.getBlockAt(-5, 10, 2)));
-    assertTrue(AltarPedestals.spot(altar, fx.world.getBlockAt(3, 10, 3)), "where they stood without a chamber");
-    assertFalse(AltarPedestals.spot(altar, fx.world.getBlockAt(-5, 10, 0)));
-    assertFalse(AltarPedestals.spot(altar, fx.world.getBlockAt(4, 10, 1)));
-    assertFalse(AltarPedestals.spot(altar, fx.world.getBlockAt(5, 10, 0)));
+  }
+
+  /** A pedestal type whose one slot takes an item. */
+  FurnitureType type() {
+    var slot = mock(net.tfminecraft.interactiblefurniture.furniture.SlotDefinition.class);
+    when(slot.getId()).thenReturn("item");
+    FurnitureType type = FurnitureLoader.getMap().get("pedestal");
+    when(type.getSlots()).thenReturn(Map.of("item", slot));
+    return type;
+  }
+
+  /** A pedestal in its barrier block at this spot, which the altar does not know by itself. */
+  Furniture stands(int x, int y, int z, ItemStack item) {
+    var active = item != null ? showing(item, null) : null;
+    Block block = fx.world.getBlockAt(x, y, z);
+    block.setType(Material.BARRIER);
+    Location floor = block.getRelative(BlockFace.DOWN).getLocation();
+    UUID id = fx.world.spawn(block.getLocation(), ItemDisplay.class).getUniqueId();
+    Furniture furniture = spy(new Furniture("pedestal", block.getLocation(), id, floor, BlockFace.UP));
+    furniture.addBarrierBlock(block);
+    doReturn(FurnitureLoader.getMap().get("pedestal")).when(furniture).getType();
+    doReturn(java.util.Optional.ofNullable(active)).when(furniture).getActiveSlot("item");
+    doReturn(mock(net.tfminecraft.interactiblefurniture.furniture.PlacedSlot.class))
+        .when(furniture).getOrCreatePlacedSlot("item");
+    placed.put(id, furniture);
+    return furniture;
+  }
+
+  String id(Furniture furniture) {
+    return furniture.getEntityId().toString();
+  }
+
+  /** From here on new pedestals can hold an item, and those taken away are gone. */
+  Map<Furniture, ItemStack> live() {
+    Map<Furniture, ItemStack> held = new HashMap<>();
+    placement.when(() -> FurniturePlacementHandler.spawnDisplayEntity(any(), any(), anyFloat(), any()))
+        .thenAnswer(i -> fx.world.spawn(i.getArgument(1, Location.class), ItemDisplay.class));
+    interaction.when(() -> InteractionHandler.spawnInteraction(any())).thenAnswer(i -> {
+      Furniture plain = i.getArgument(0);
+      if (plain == null) {
+        return null;
+      }
+      Furniture furniture = spy(plain);
+      var slot = mock(net.tfminecraft.interactiblefurniture.furniture.PlacedSlot.class);
+      doAnswer(set -> held.put(furniture, set.getArgument(1))).when(slot).spawnDisplayStand(any(), any(), any(), any());
+      when(slot.getCurrentItem()).thenAnswer(get -> held.get(furniture));
+      doReturn(FurnitureLoader.getMap().get("pedestal")).when(furniture).getType();
+      doReturn(slot).when(furniture).getOrCreatePlacedSlot("item");
+      doAnswer(get -> held.containsKey(furniture) ? java.util.Optional.of(slot) : java.util.Optional.empty())
+          .when(furniture).getActiveSlot("item");
+      placed.put(plain.getEntityId(), furniture);
+      return null;
+    });
+    when(manager.removePlugin(any())).thenAnswer(i ->
+        placed.remove(i.getArgument(0, Furniture.class).getEntityId()) != null);
+    return held;
+  }
+
+  List<ItemStack> dropped() {
+    return fx.world.getEntitiesByClass(org.bukkit.entity.Item.class).stream()
+        .map(org.bukkit.entity.Item::getItemStack).toList();
   }
 
   @Test
-  void whatStandsOnThemIsKeptWhileTheyAreSetOutAnew() {
-    var slot = mock(net.tfminecraft.interactiblefurniture.furniture.SlotDefinition.class);
-    when(slot.getId()).thenReturn("item");
-    FurnitureType type = mock(FurnitureType.class);
-    when(type.getSlots()).thenReturn(Map.of("item", slot));
+  void aRebuildSetsOutTheNewOnesFirstAndHandsOverWhatStoodOnTheOld() {
+    type();
+    Map<Furniture, ItemStack> held = live();
+    ItemStack gem = new ItemStack(Material.DIAMOND, 3);
+    BloodAltar altar = BloodAltar.create(BloodFixture.id("mage"), "o", fx.room(0, 10, 0), 90f, 1L);
+    BloodAltars.add(altar);
+    Furniture filled = stands(4, 10, 0, gem);
+    Furniture bare = stands(-4, 10, 0, null);
+    // This one was given a new id when it loaded; another has been gone for long.
+    Furniture renamed = stands(3, 10, 3, new ItemStack(Material.EMERALD));
+    altar.getPedestals().addAll(List.of(id(filled), id(bare), UUID.randomUUID().toString(), UUID.randomUUID().toString()));
+
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(BlockFace.EAST, altar.getGate());
+    assertEquals(8, altar.getPedestals().size());
+    assertEquals(8, placed.size(), "the old ones are gone, the renamed one too");
+    assertEquals(java.util.Set.of(gem, new ItemStack(Material.EMERALD)), java.util.Set.copyOf(held.values()));
+    assertTrue(dropped().isEmpty());
+    assertTrue(AltarPedestals.leftovers().isEmpty());
+    assertEquals(Material.AIR, fx.world.getBlockAt(4, 10, 0).getType());
+    var order = org.mockito.Mockito.inOrder(filled, manager);
+    order.verify(manager, times(8)).persistFurniture(any());
+    order.verify(filled).removeActiveSlot("item");
+    order.verify(manager).persistFurniture(any());
+    order.verify(manager).removePlugin(filled);
+
+    // Where they already belong they stay as they are, with what stands on them.
+    List<String> before = List.copyOf(altar.getPedestals());
+    for (String each : before) {
+      Furniture furniture = placed.get(UUID.fromString(each));
+      Block block = furniture.getOriginBlockLocation().orElseThrow().getBlock().getRelative(BlockFace.UP);
+      block.setType(Material.BARRIER);
+      furniture.addBarrierBlock(block);
+    }
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(before, altar.getPedestals());
+    assertEquals(2, held.size());
+    assertEquals(Material.BARRIER, fx.world.getBlockAt(4, 10, 5).getType());
+    // A barrier that is not theirs is never touched, nor something else put where one of theirs was.
+    Block above = fx.world.getBlockAt(4, 11, 5);
+    above.setType(Material.BARRIER);
+    AltarRoom.Plan refused = AltarService.rebuild(altar);
+    assertEquals(AltarRoom.Verdict.FIXTURE, refused.verdict());
+    assertEquals(above, refused.cause());
+    above.setType(Material.AIR);
+    Furniture astray = stands(1, 10, 1, null);
+    altar.getPedestals().add(id(astray));
+    fx.world.getBlockAt(1, 10, 1).setType(Material.CHEST);
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict());
+    assertEquals(Material.CHEST, fx.world.getBlockAt(1, 10, 1).getType());
+  }
+
+  @Test
+  void whatFindsNoPlaceOrFailsIsLeftBeforeTheAltar() {
+    type();
+    ItemStack gem = new ItemStack(Material.DIAMOND);
     BloodAltar altar = BloodAltar.create("a", "o", fx.pocket(0, 10, 0), 0f, 1L);
+    altar.setGate(BlockFace.EAST);
+    Furniture first = stands(4, 10, 0, gem);
+    Furniture empty = stands(-4, 10, 0, null);
+    doReturn(java.util.Optional.of(showing(null, null))).when(empty).getActiveSlot("item");
+    Furniture odd = stands(0, 10, 4, null);
+    doReturn(null).when(odd).getType();
+    when(manager.removePlugin(first)).thenReturn(true);
+    // In solid rock no new one is set out. One that will not go stays the altar's.
+    AltarPedestals.renew(altar, altar.block(), List.of(first, empty, odd));
+    assertEquals(List.of(gem), dropped());
+    assertEquals(List.of(id(empty), id(odd)), altar.getPedestals());
+
+    // A failure while one is handed over loses nothing either.
+    Furniture ready = stands(4, 10, 5, null);
+    doThrow(new IllegalStateException("save")).when(manager).persistFurniture(ready);
+    assertThrows(IllegalStateException.class,
+        () -> AltarPedestals.renew(altar, altar.block(), List.of(first, ready)));
+    assertEquals(List.of(gem, gem), dropped());
+    assertTrue(altar.getPedestals().contains(id(first)), "still known, so the next rebuild takes it away");
+  }
+
+  @Test
+  void onlyAsManyAsAreMissingAreKnownByTheirPlace() {
+    type();
+    BloodAltar altar = BloodAltar.create("a", "o", fx.room(0, 10, 0), 0f, 1L);
+    BloodAltars.add(altar);
+    Furniture known = stands(4, 10, 0, null);
+    Furniture ring = stands(-4, 10, 0, null);
+    altar.getPedestals().add(id(known));
+    assertEquals(List.of(known), AltarPedestals.standing(altar), "none is missing: the other is somebody's own");
     altar.getPedestals().add(UUID.randomUUID().toString());
-    pedestal(altar, null, true, null);
-    pedestal(altar, type, true, null);
-    pedestal(altar, type, true, showing(null, null));
-    Furniture first = pedestal(altar, type, true, showing(new ItemStack(Material.DIAMOND, 3), null));
-    Furniture second = pedestal(altar, type, true, showing(new ItemStack(Material.EMERALD), null));
-
-    List<ItemStack> kept = AltarPedestals.lift(altar);
-    assertEquals(List.of(new ItemStack(Material.DIAMOND, 3), new ItemStack(Material.EMERALD)), kept);
-    // Taken off before the pedestal goes, so nothing drops as well.
-    var order = org.mockito.Mockito.inOrder(first, second, manager);
-    order.verify(first).removeActiveSlot("item");
-    order.verify(second).removeActiveSlot("item");
-    order.verify(manager).removePlugin(first);
-    order.verify(manager).removePlugin(second);
-    assertTrue(altar.getPedestals().isEmpty());
-
-    // One free pedestal: the first goes on it, the other is left before the altar.
-    Furniture free = pedestal(altar, type, true, null);
-    when(free.getActiveSlot("item")).thenReturn(java.util.Optional.empty())
-        .thenReturn(java.util.Optional.of(showing(kept.get(0), null)));
-    AltarPedestals.putBack(altar, kept);
-    verify(free.getOrCreatePlacedSlot("item")).spawnDisplayStand(any(), eq(kept.get(0)), any(), isNull());
-    var dropped = fx.world.getEntitiesByClass(org.bukkit.entity.Item.class);
-    assertEquals(List.of(kept.get(1)), dropped.stream().map(org.bukkit.entity.Item::getItemStack).toList());
+    // Not these: another kind, one carried, one elsewhere, one above, one in another world, one afloat.
+    Furniture chair = stands(0, 10, 4, null);
+    when(chair.getId()).thenReturn("chair");
+    Furniture carried = stands(0, 10, -4, null);
+    when(carried.isCarried()).thenReturn(true);
+    stands(2, 10, 2, null);
+    stands(3, 11, 3, null);
+    Furniture far = stands(3, 10, 3, null);
+    Location there = new Location(new org.mockbukkit.mockbukkit.world.WorldMock(), 3, 9, 3);
+    when(far.getOriginBlockLocation()).thenReturn(java.util.Optional.of(there));
+    Furniture afloat = stands(-3, 10, -3, null);
+    when(afloat.getOriginBlockLocation()).thenReturn(java.util.Optional.empty());
+    assertEquals(List.of(known, ring), AltarPedestals.standing(altar));
+    altar.setGate(BlockFace.EAST);
+    Furniture wall = stands(4, 10, 5, null);
+    assertEquals(List.of(known), AltarPedestals.standing(altar), "two for one missing: which is not known");
+    altar.getPedestals().add(UUID.randomUUID().toString());
+    assertEquals(java.util.Set.of(known, ring, wall), java.util.Set.copyOf(AltarPedestals.standing(altar)));
 
     when(plugin.getFurnitureManager()).thenReturn(null);
-    assertTrue(AltarPedestals.lift(altar).isEmpty());
+    assertNull(AltarPedestals.standing(altar));
+    assertNull(AltarService.rebuild(altar));
+    altar.getPedestals().clear();
+    assertTrue(AltarPedestals.standing(altar).isEmpty());
+  }
+
+  @Test
+  void withItsChunksUnloadedNothingIsRebuilt() {
+    BloodAltar altar = BloodAltar.create("a", "o", fx.room(0, 10, 0), 90f, 1L);
+    BloodAltars.add(altar);
+    fx.world.unloadChunk(-1, 0);
+    assertFalse(AltarRoom.loaded(altar.block()));
+    assertNull(AltarService.rebuild(altar));
+    fx.world.loadChunk(-1, 0);
+    assertTrue(AltarRoom.loaded(altar.block()));
   }
 
   @Test

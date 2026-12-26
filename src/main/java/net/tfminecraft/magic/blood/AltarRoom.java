@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -22,6 +23,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.magic.blood.ChamberShape.Frame;
 import net.tfminecraft.magic.blood.ChamberShape.Part;
 
@@ -123,13 +125,29 @@ public final class AltarRoom {
         return halfWidth() * 2 + 1;
     }
 
-    /** The plan for an altar at target whose mage stands on this side of it. */
-    public static Plan plan(Block target, BlockFace behind) {
-        return plan(target, behind, null);
+    /** Whether every chunk the chamber reaches into is loaded, and with it the furniture there. */
+    static boolean loaded(Block target) {
+        int reach = ChamberShape.wall() + ChamberShape.PASSAGE;
+        for (int x = target.getX() - reach >> 4; x <= target.getX() + reach >> 4; x++) {
+            for (int z = target.getZ() - reach >> 4; z <= target.getZ() + reach >> 4; z++) {
+                if (!target.getWorld().isChunkLoaded(x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
-    /** The same for an altar that already stands there (self): its own work is no obstacle. */
-    static Plan plan(Block target, BlockFace behind, BloodAltar self) {
+    /** The plan for an altar at target whose mage stands on this side of it. */
+    public static Plan plan(Block target, BlockFace behind) {
+        return plan(target, behind, null, List.of());
+    }
+
+    /**
+     * The same for an altar that already stands there (self) with these pedestals: its own work is no
+     * obstacle. Pedestals that already stand where they belong are left alone.
+     */
+    static Plan plan(Block target, BlockFace behind, BloodAltar self, List<Furniture> pedestals) {
         if (!BloodConfig.roomEnabled()) {
             return new Plan(Verdict.OK, List.of(), Map.of(), null, null, null);
         }
@@ -137,6 +155,9 @@ public final class AltarRoom {
         Frame frame = new Frame(target, opening.side());
         int wall = ChamberShape.wall();
         int height = BloodConfig.roomHeight();
+        List<Block> stands = ChamberShape.stands(frame).stream().map(ChamberShape.Stand::block).toList();
+        Set<Block> staying = AltarPedestals.barriers(pedestals, stands, true);
+        Set<Block> going = AltarPedestals.barriers(pedestals, stands, false);
         Random random = new Random(target.getX() * 341873128712L + target.getY() * 132897987541L + target.getZ());
         List<Block> carve = new ArrayList<>();
         Map<Block, BlockData> lay = new LinkedHashMap<>();
@@ -153,10 +174,11 @@ public final class AltarRoom {
                 for (int dy = -1; dy <= height + 1; dy++) {
                     Part part = ChamberShape.part(u, v, dy, opening.from(), opening.to());
                     Block block = frame.at(u, v, dy);
-                    if (part == null || block.equals(target) || settled(part, block)) {
+                    if (part == null || block.equals(target) || settled(part, block) || staying.contains(block)) {
                         continue;
                     }
-                    Verdict refusal = pedestal(self, block) ? Verdict.OK : obstacle(part, block, v >= wall, self);
+                    boolean own = block.getType() == Material.BARRIER && going.contains(block);
+                    Verdict refusal = own ? Verdict.OK : obstacle(part, block, v >= wall, self);
                     if (refusal != Verdict.OK) {
                         return Plan.refused(refusal, block);
                     }
@@ -222,11 +244,6 @@ public final class AltarRoom {
         Material type = block.getType();
         return part == Part.FLOOR_PATCH && type.isSolid()
                 || type == Material.BEDROCK && !part.hollow();
-    }
-
-    /** One of this altar's own pedestals, furniture standing in a barrier block: it is set out anew. */
-    private static boolean pedestal(BloodAltar self, Block block) {
-        return self != null && block.getType() == Material.BARRIER && AltarPedestals.spot(self, block);
     }
 
     /** Why this block cannot make way for the chamber, or OK. */

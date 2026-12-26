@@ -367,7 +367,6 @@ class AltarRoomTest {
     target.setType(Material.BARRIER);
     // As placed before chambers had a gate: a box three high with pedestals, some of it turned.
     BloodAltar altar = BloodAltar.create(BloodFixture.id("mage"), "o", target, 90f, 1L);
-    fx.world.getBlockAt(4, 10, 0).setType(Material.BARRIER);
     Block turned = fx.world.getBlockAt(1, 9, 0);
     turned.setType(Material.REDSTONE_ORE);
     altar.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 9, 0, "minecraft:stone", "REDSTONE_ORE"));
@@ -380,28 +379,17 @@ class AltarRoomTest {
     assertEquals(AltarRoom.Verdict.FIXTURE, refused.verdict());
     assertEquals(chest, refused.cause());
     assertEquals(Material.REDSTONE_ORE, turned.getType());
-    chest.setType(Material.BARRIER);
-    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict(), "not one of its pedestals");
     chest.setType(Material.AIR);
-    Block beside = fx.world.getBlockAt(4, 10, 1);
-    beside.setType(Material.BARRIER);
-    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict(), "beside one");
-    beside.setType(Material.AIR);
+    Block barrier = fx.world.getBlockAt(4, 10, 0);
+    barrier.setType(Material.BARRIER);
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict(), "not one of its pedestals");
+    barrier.setType(Material.AIR);
 
     assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
     assertEquals(BlockFace.EAST, altar.getGate());
-    assertEquals(Material.AIR, fx.world.getBlockAt(4, 10, 0).getType(), "its pedestal left the floor");
     assertEquals(Material.BARRIER, target.getType());
     assertEquals(1, lit());
     assertEquals(Material.POLISHED_BLACKSTONE, turned.getType());
-    // A pedestal in the walls is no obstacle either; a barrier in another bay is.
-    Block bay = fx.world.getBlockAt(4, 10, 5);
-    bay.setType(Material.BARRIER);
-    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
-    bay = fx.world.getBlockAt(2, 11, 5);
-    bay.setType(Material.BARRIER);
-    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict());
-    bay.setType(Material.AIR);
     // Turning it again needs corruption rules; the bundled ones are loaded below.
     BloodFixture.loadBundled(fx.logger);
     altar.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 9, 0, "minecraft:polished_blackstone", "REDSTONE_ORE"));

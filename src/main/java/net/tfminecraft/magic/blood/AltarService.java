@@ -18,6 +18,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
+import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.magic.Magic;
 import net.tfminecraft.magic.Messages;
 import net.tfminecraft.tlibs.character.CharacterInfo;
@@ -165,21 +166,23 @@ public final class AltarService {
      */
     static AltarRoom.Plan rebuild(BloodAltar altar) {
         Block target = altar.block();
-        if (target == null || !BloodConfig.roomEnabled()) {
+        if (target == null || !BloodConfig.roomEnabled() || !AltarRoom.loaded(target)) {
             return null;
         }
-        AltarRoom.Plan room = AltarRoom.plan(target, side(altar.getYaw()), altar);
+        List<Furniture> pedestals = AltarPedestals.standing(altar);
+        if (pedestals == null) {
+            return null;
+        }
+        AltarRoom.Plan room = AltarRoom.plan(target, side(altar.getYaw()), altar, pedestals);
         if (room.verdict() != AltarRoom.Verdict.OK) {
             return room;
         }
         int turned = altar.getCorrupted().size();
         AltarCorruption.restore(altar);
-        List<ItemStack> kept = AltarPedestals.lift(altar);
         room.apply();
         room.settle(target, null);
         altar.setGate(room.gate());
-        AltarPedestals.place(altar, target);
-        AltarPedestals.putBack(altar, kept);
+        AltarPedestals.renew(altar, target, pedestals);
         refresh(altar);
         for (int round = 0; round < TURN_ROUNDS; round++) {
             AltarCorruption.spread(altar, turned - altar.getCorrupted().size());

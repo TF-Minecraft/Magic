@@ -271,8 +271,8 @@ class ChamberRiteTest {
   @Test
   void itSaysHowLongItStillDrinks() {
     long day = AnimalConfig.cooldownMillis();
-    for (var left : java.util.Map.of(day, "blood.animal.wait.hours", 61 * 60_000L, "blood.animal.wait.hours",
-        60 * 60_000L, "blood.animal.wait.hour", 51 * 60_000L, "blood.animal.wait.hour",
+    for (var left : java.util.Map.of(day, "blood.animal.wait.hours", 90 * 60_000L, "blood.animal.wait.hours",
+        89 * 60_000L, "blood.animal.wait.hour", 51 * 60_000L, "blood.animal.wait.hour",
         50 * 60_000L, "blood.animal.wait.minutes", 1L, "blood.animal.wait.minutes",
         -5L, "blood.animal.wait.minutes").entrySet()) {
       record.setLastAnimalAt(now.get() - day + left.getKey());

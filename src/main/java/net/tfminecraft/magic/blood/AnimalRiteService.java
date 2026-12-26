@@ -185,11 +185,11 @@ public final class AnimalRiteService {
                 && clock.getAsLong() - record.getLastAnimalAt() < AnimalConfig.cooldownMillis();
     }
 
-    /** How long the stone still drinks, in words, rounded up and never under five minutes. */
+    /** How long the stone still drinks, in words: whole hours from an hour and a half, never under five minutes. */
     static String wait(BloodRecord record) {
         long left = record.getLastAnimalAt() + AnimalConfig.cooldownMillis() - clock.getAsLong();
         long minutes = Math.max(5, (left + MINUTE_MILLIS - 1) / MINUTE_MILLIS);
-        long hours = (minutes + 59) / 60;
+        long hours = (minutes + 30) / 60;
         String key = "blood.animal.wait." + (hours > 1 ? "hours" : minutes > 50 ? "hour" : "minutes");
         return Messages.getRaw(key).replace("{n}", String.valueOf(hours > 1 ? hours : minutes));
     }
