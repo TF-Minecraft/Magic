@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -32,6 +33,7 @@ public final class AltarService {
     private record Refusal(String reason, long at) {}
 
     private static final Map<UUID, Refusal> LAST_REFUSAL = new HashMap<>();
+    static LongSupplier refusalClock = System::currentTimeMillis;
 
     private AltarService() {}
 
@@ -58,7 +60,7 @@ public final class AltarService {
 
     /** Where mages get stuck, for staff: once per reason and half minute, as a held click repeats it. */
     private static void logRefusal(Player player, Block target, String reason) {
-        long now = System.currentTimeMillis();
+        long now = refusalClock.getAsLong();
         Refusal last = LAST_REFUSAL.get(player.getUniqueId());
         if (last != null && last.reason().equals(reason) && now - last.at() < REFUSAL_LOG_MILLIS) {
             return;

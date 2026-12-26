@@ -112,6 +112,30 @@ final class BloodFixture implements AutoCloseable {
     public org.bukkit.entity.Display.Brightness getBrightness() {
       return brightness;
     }
+
+    private boolean visibleByDefault = true;
+
+    @Override
+    public void setVisibleByDefault(boolean visible) {
+      visibleByDefault = visible;
+    }
+
+    @Override
+    public boolean isVisibleByDefault() {
+      return visibleByDefault;
+    }
+
+    private org.bukkit.Color glow;
+
+    @Override
+    public void setGlowColorOverride(org.bukkit.Color color) {
+      glow = color;
+    }
+
+    @Override
+    public org.bukkit.Color getGlowColorOverride() {
+      return glow;
+    }
   }
 
   /** MockBukkit cannot build display entities through World.spawn; this world can. */

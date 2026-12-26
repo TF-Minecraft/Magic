@@ -195,6 +195,7 @@ class AltarRoomTest {
     assertEquals(0, AltarOutline.parts(player.getUniqueId()));
     assertTrue(fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).isEmpty());
 
+    fx.world.getBlockAt(1, 10, 1).setType(Material.STONE);
     AltarRegions.setQuery(location -> location.getBlockX() == 4 ? List.of("claim") : List.of());
     assertEquals("blood.altar.place.region", AltarService.place(player, stone, target));
     AltarOutline.clear();
@@ -203,5 +204,39 @@ class AltarRoomTest {
     AltarService.forget(player.getUniqueId());
     assertEquals(0, AltarOutline.parts(player.getUniqueId()));
     fx.logger.removeHandler(handler);
+  }
+
+  @Test
+  void onlyWhatOpensByHandIsAWayOut() {
+    Block block = fx.world.getBlockAt(0, 10, 0);
+    for (Material way : List.of(Material.AIR, Material.OAK_DOOR, Material.OAK_FENCE_GATE, Material.OAK_TRAPDOOR)) {
+      block.setType(way);
+      assertTrue(AltarRoom.passable(block), way.name());
+    }
+    for (Material shut : List.of(Material.STONE, Material.BARREL, Material.IRON_DOOR, Material.IRON_TRAPDOOR)) {
+      block.setType(shut);
+      assertFalse(AltarRoom.passable(block), shut.name());
+    }
+  }
+
+  @Test
+  void aRefusedChamberIsOutlinedForAWhile() throws Exception {
+    PlayerMock player = fx.player("mage");
+    Block target = fx.pocket(0, 10, 0);
+    var id = player.getUniqueId();
+    AltarOutline.show(player, target, null);
+    assertEquals(12, AltarOutline.parts(id));
+    fx.server.getScheduler().performTicks(100);
+    AltarOutline.show(player, target, target.getRelative(3, 0, 0));
+    assertEquals(13, AltarOutline.parts(id));
+    fx.server.getScheduler().performTicks(100);
+    assertEquals(13, AltarOutline.parts(id), "the first outline's end leaves the second alone");
+    fx.server.getScheduler().performTicks(100);
+    assertEquals(0, AltarOutline.parts(id));
+    assertTrue(fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).stream()
+        .noneMatch(display -> display.isValid()));
+    AltarOutline.show(player, target, null);
+    AltarOutline.clear();
+    assertEquals(0, AltarOutline.parts(id));
   }
 }

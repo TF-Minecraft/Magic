@@ -10,12 +10,17 @@ public final class FakeHusbandry {
   public static final Map<UUID, List<Owner>> OWNERS = new HashMap<>();
 
   public static final Map<UUID, UUID> GUILDS = new HashMap<>();
+  public static final java.util.Set<UUID> KEEPERS = new java.util.HashSet<>();
   public static final java.util.Set<UUID> LED_AWAY = new java.util.HashSet<>();
 
   private FakeHusbandry() {}
 
   public static UUID guildOf(UUID animal) {
     return GUILDS.get(animal);
+  }
+
+  public static boolean isKeeper(org.bukkit.entity.Player player, UUID animal) {
+    return KEEPERS.contains(player.getUniqueId());
   }
 
   public static boolean isLedAway(UUID animal) {
@@ -63,5 +68,6 @@ public final class FakeHusbandry {
     OWNERS.clear();
     GUILDS.clear();
     LED_AWAY.clear();
+    KEEPERS.clear();
   }
 }

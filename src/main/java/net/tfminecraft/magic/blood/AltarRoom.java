@@ -13,7 +13,10 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.Levelled;
-import org.bukkit.block.data.Openable;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Door;
+import org.bukkit.block.data.type.Gate;
+import org.bukkit.block.data.type.TrapDoor;
 import org.bukkit.block.data.type.Candle;
 
 import net.tfminecraft.magic.meditation.MeditationCache;
@@ -191,7 +194,7 @@ public final class AltarRoom {
                     if (++thin > BloodConfig.shaftColumns()) {
                         return Plan.refused(Verdict.SHALLOW, over);
                     }
-                    if (!over.getType().isOccluding() && over.getLightFromSky() > 0) {
+                    if (over.getLightFromSky() > 0) {
                         return Plan.refused(Verdict.DAYLIGHT, over);
                     }
                 }
@@ -244,9 +247,18 @@ public final class AltarRoom {
         return null;
     }
 
-    /** Open air or the like, or a door, gate or trapdoor: a way through that the chamber leaves as it is. */
+    /**
+     * Open air or the like, or a door, gate or trapdoor that opens by hand: a way through that the chamber
+     * leaves as it is. Iron ones do not open by hand, and a barrel is Openable but no way anywhere.
+     */
     static boolean passable(Block block) {
-        return !block.getType().isSolid() || block.getBlockData() instanceof Openable;
+        Material type = block.getType();
+        if (!type.isSolid()) {
+            return true;
+        }
+        BlockData data = block.getBlockData();
+        return type != Material.IRON_DOOR && type != Material.IRON_TRAPDOOR
+                && (data instanceof Door || data instanceof Gate || data instanceof TrapDoor);
     }
 
     /** Why a block the room cannot move stays where it is. */

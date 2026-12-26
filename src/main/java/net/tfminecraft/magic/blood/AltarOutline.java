@@ -40,7 +40,7 @@ final class AltarOutline {
         List<Entity> parts = new ArrayList<>();
         float side = AltarRoom.size();
         float height = BloodConfig.roomHeight();
-        Location middle = target.getLocation().add(0.5, height / 2.0, 0.5);
+        Location middle = target.getLocation().clone().add(0.5, height / 2.0, 0.5);
         for (int a = -1; a <= 1; a += 2) {
             for (int b = -1; b <= 1; b += 2) {
                 parts.add(part(player, middle.clone().add(0, a * height / 2, b * side / 2),
@@ -52,7 +52,7 @@ final class AltarOutline {
             }
         }
         if (cause != null) {
-            parts.add(part(player, cause.getLocation().add(0.5, 0.5, 0.5), new Vector3f(1.02f, 1.02f, 1.02f),
+            parts.add(part(player, cause.getLocation().clone().add(0.5, 0.5, 0.5), new Vector3f(1.02f, 1.02f, 1.02f),
                     Material.ORANGE_STAINED_GLASS, CAUSE));
         }
         SHOWN.put(player.getUniqueId(), parts);

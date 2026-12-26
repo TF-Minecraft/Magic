@@ -267,4 +267,48 @@ class AltarServiceTest {
     return Optional.of(new CharacterInfo(new CharacterRef(UUID.randomUUID(), UUID.fromString(id)), "N", status,
         null, Set.of(), 0, Instant.EPOCH));
   }
+
+  @Test
+  void aRefusalIsLoggedOnceForEachReasonAndAPoorChamberIsOutlined() throws Exception {
+    try (BloodFixture fx = new BloodFixture(temp)) {
+      PlayerMock player = fx.player("mage");
+      fx.record("mage", BloodStage.ANIMAL);
+      ItemStack item = altarItem(fx, "mage");
+      java.nio.file.Files.writeString(temp.resolve("tight.yml"),
+          "enabled: true\nplacement:\n  min_cover: 1\n  cover_scan_height: 4\n  room:\n    max_changes: 1\n");
+      assertTrue(BloodConfig.load(temp.resolve("tight.yml").toFile(), fx.logger));
+      List<String> logged = new java.util.ArrayList<>();
+      java.util.logging.Handler ear = new java.util.logging.Handler() {
+        @Override public void publish(java.util.logging.LogRecord line) {
+          if (line.getMessage().contains("Blood altar refused")) logged.add(line.getMessage());
+        }
+        @Override public void flush() {}
+        @Override public void close() {}
+      };
+      var logger = net.tfminecraft.magic.Magic.plugin.getLogger();
+      logger.addHandler(ear);
+      try {
+        Block target = fx.pocket(0, 10, 0);
+        assertEquals("blood.altar.place.room_too_much", AltarService.place(player, item, target));
+        assertEquals("blood.altar.place.room_too_much", AltarService.place(player, item, target));
+        assertEquals(1, logged.size(), logged::toString);
+        assertTrue(logged.getFirst().contains("(room_too_much)"), logged::toString);
+        assertEquals(12, AltarOutline.parts(player.getUniqueId()));
+        long later = System.currentTimeMillis() + 31_000L;
+        AltarService.refusalClock = () -> later;
+        AltarService.place(player, item, target);
+        assertEquals(2, logged.size(), logged::toString);
+        target.getRelative(0, -1, 0).setType(Material.AIR);
+        assertEquals("blood.altar.place.no_floor", AltarService.place(player, item, target));
+        assertEquals(3, logged.size(), logged::toString);
+        AltarService.forget(player.getUniqueId());
+        assertEquals(0, AltarOutline.parts(player.getUniqueId()));
+        AltarService.place(player, item, target);
+        assertEquals(4, logged.size(), logged::toString);
+      } finally {
+        AltarService.refusalClock = System::currentTimeMillis;
+        logger.removeHandler(ear);
+      }
+    }
+  }
 }

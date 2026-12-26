@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.bukkit.entity.Player;
+
 /**
  * Who keeps an animal, read from Cooking's husbandry records when Cooking is installed.
  * Reflection keeps Cooking out of Magic's build; any mismatch reads as "nobody owns it".
@@ -52,6 +54,18 @@ public final class HusbandryOwners {
         return out;
     }
 
+    /**
+     * Whether an animal belongs to others than this player. A guild's animal often lists no owner, and is
+     * not stolen in the hands of a member.
+     */
+    static boolean stolen(Player player, UUID animal, List<Owner> owners) {
+        if (owners.stream().anyMatch(owner -> owner.account().equals(player.getUniqueId()))) {
+            return false;
+        }
+        return ask("guildOf", animal) == null ? !owners.isEmpty()
+                : !Boolean.TRUE.equals(ask("isKeeper", new Class<?>[] {Player.class, UUID.class}, player, animal));
+    }
+
     /** Whether Cooking already told the owners that this animal was led away. */
     static boolean missed(UUID animal) {
         return Boolean.TRUE.equals(ask("isLedAway", animal));
@@ -59,8 +73,12 @@ public final class HusbandryOwners {
 
     /** What Cooking answers, or null from a version that does not know the question. */
     private static Object ask(String question, UUID animal) {
+        return ask(question, new Class<?>[] {UUID.class}, animal);
+    }
+
+    private static Object ask(String question, Class<?>[] types, Object... about) {
         try {
-            return Class.forName(serviceClass).getMethod(question, UUID.class).invoke(null, animal);
+            return Class.forName(serviceClass).getMethod(question, types).invoke(null, about);
         } catch (ReflectiveOperationException | LinkageError ex) {
             return null;
         }

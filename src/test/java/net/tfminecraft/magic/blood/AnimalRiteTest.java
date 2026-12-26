@@ -717,6 +717,56 @@ class AnimalRiteTest {
   }
 
   @Test
+  void aGuildsAnimalWithoutListedOwnersIsStolenFromTheGuild() {
+    UUID guild = UUID.randomUUID();
+    for (Class<? extends LivingEntity> type : List.of(Cow.class, Pig.class)) {
+      LivingEntity shared = animal(type, null);
+      FakeHusbandry.GUILDS.put(shared.getUniqueId(), guild);
+      sacrifice(shared);
+    }
+    assertEquals(2, record.getRobbed("guild:" + guild));
+    now.addAndGet(AnimalConfig.cooldownMillis());
+    Sheep third = animal(Sheep.class, null);
+    FakeHusbandry.GUILDS.put(third.getUniqueId(), guild);
+    assertEquals(AnimalRiteService.Bind.SAME_OWNER, AnimalRiteService.bind(mage, third));
+
+    // To a member it is no theft at all.
+    FakeHusbandry.KEEPERS.add(mage.getUniqueId());
+    assertEquals(AnimalRiteService.Bind.NOT_STOLEN, AnimalRiteService.bind(mage, third));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, third));
+    AnimalRiteService.onLeash(mage, third);
+    assertNull(mage.nextMessage());
+  }
+
+  @Test
+  void theLimitPerOwnerCanBeTurnedOffAndOnlyConcernsMagesWhoNeedAnimals() throws Exception {
+    UUID farmer = UUID.randomUUID();
+    record.addRobbed(farmer.toString());
+    record.addRobbed(farmer.toString());
+    Sheep sheep = animal(Sheep.class, farmer);
+    AnimalRiteService.onLeash(mage, fx.world.spawn(new Location(fx.world, 1.5, 10, 0.5), Zombie.class));
+    record.setStage(BloodStage.CHOICE);
+    AnimalRiteService.onLeash(mage, sheep);
+    assertNull(mage.nextMessage());
+    record.setStage(BloodStage.ANIMAL);
+    AnimalRiteService.onLeash(mage, sheep);
+    assertEquals("blood.animal.bind.same_owner", mage.nextMessage());
+    AnimalConfig.load(org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+        new java.io.StringReader("max_per_owner: 0\nspecies: [SHEEP]")), fx.logger);
+    AnimalRiteService.onLeash(mage, sheep);
+    assertNull(mage.nextMessage());
+  }
+
+  @Test
+  void anOlderCookingAnswersNothingAboutGuildsOrThefts() {
+    UUID animal = UUID.randomUUID();
+    HusbandryOwners.serviceClass = FakeHusbandry.Broken.class.getName();
+    assertFalse(HusbandryOwners.missed(animal));
+    assertFalse(HusbandryOwners.stolen(mage, animal, List.of()));
+    assertTrue(HusbandryOwners.keys(animal, List.of()).isEmpty());
+  }
+
+  @Test
   void keepersAlreadyToldOfTheTheftHearNothingMore() {
     UUID farmer = UUID.randomUUID();
     Cow cow = animal(Cow.class, farmer);
