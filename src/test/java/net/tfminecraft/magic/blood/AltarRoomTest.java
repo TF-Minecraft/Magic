@@ -357,7 +357,7 @@ class AltarRoomTest {
   }
 
   @Test
-  void aRebuiltAltarKeepsItsProgressAndTakesTheNewChamber() {
+  void aRebuiltAltarKeepsItsProgressAndTakesTheNewChamber() throws Exception {
     PlayerMock player = fx.player("mage");
     BloodRecord record = fx.record("mage", BloodStage.ANIMAL);
     record.addSpecies("cow");
@@ -404,6 +404,10 @@ class AltarRoomTest {
 
     BloodAltar lost = BloodAltar.create("x", "o", new org.mockbukkit.mockbukkit.world.WorldMock().getBlockAt(0, 10, 0), 0f, 1L);
     assertNull(AltarService.rebuild(lost));
+    config("placement:\n  room:\n    enabled: false\n");
+    assertNull(AltarService.rebuild(altar), "with chambers switched off nothing is touched");
+    assertEquals(BlockFace.EAST, altar.getGate());
+    assertEquals(2, altar.getCorrupted().size());
     assertNotNull(player);
   }
 

@@ -64,9 +64,9 @@ placement:
       above: 8
       below: 6
     # height: of the walls (3-8); the middle of the ceiling is one higher. Then the blocks of each part
-    # (repeat an entry to weigh it; an empty list uses the built-in blocks). Keep the full blocks ones the
-    # corruption turns (corruption.yml convert) so the room still reddens, and out of the bloodmagic lists
-    # in artifacts/shrines.yml, or every chamber counts as a shrine from the start. vault takes stairs.
+    # (repeat an entry to weigh it; an empty list uses the built-in blocks). The corruption turns the full
+    # blocks as it does deepslate. Keep them out of the bloodmagic lists in artifacts/shrines.yml, or every
+    # chamber counts as a shrine from the start. vault takes stairs.
     # altar_light: the stone glows (an unseen light just above it), 0-15, 0 for none.
     design:
       height: 4

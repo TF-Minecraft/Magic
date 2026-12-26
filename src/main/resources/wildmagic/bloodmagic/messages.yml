@@ -320,7 +320,7 @@ blood:
 
     rebuild_refused: "#ff5555Not rebuilt ({reason}): {block} at {where} is in the way. Nothing was changed."
 
-    rebuild_unavailable: "#ff5555The altar's world must be loaded."
+    rebuild_unavailable: "#ff5555Not rebuilt: the altar's world must be loaded and chambers switched on (placement.room.enabled)."
 
     altar_purified: "#55ff55Altar at {where} purified."
 

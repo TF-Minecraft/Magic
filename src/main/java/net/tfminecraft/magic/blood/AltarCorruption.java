@@ -153,12 +153,17 @@ public final class AltarCorruption {
     /** With turned set, decorations only grow on (or hang from) a block the altar has turned already. */
     static boolean fits(CorruptionConfig.Rule rule, Block block, Set<Long> turned) {
         return switch (rule.on()) {
-            case CONVERT -> rule.from().contains(block.getType()) && exposed(block);
+            case CONVERT -> takes(rule, block.getType()) && exposed(block);
             case FLOOR -> block.isEmpty() && rests(block.getRelative(BlockFace.DOWN))
                     && (turned == null || turned(turned, block.getRelative(BlockFace.DOWN)));
             case CEILING -> block.isEmpty() && rests(block.getRelative(BlockFace.UP))
                     && (turned == null || turned(turned, block.getRelative(BlockFace.UP)));
         };
+    }
+
+    /** A rule that turns deepslate turns the full blocks the chamber is laid in too, whatever the config makes them. */
+    private static boolean takes(CorruptionConfig.Rule rule, Material type) {
+        return rule.from().contains(type) || rule.from().contains(Material.DEEPSLATE) && RoomTemplate.lays(type);
     }
 
     private static boolean turned(Set<Long> turned, Block block) {

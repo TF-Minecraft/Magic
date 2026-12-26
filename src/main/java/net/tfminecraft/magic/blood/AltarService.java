@@ -159,11 +159,12 @@ public final class AltarService {
     /**
      * Builds the altar's chamber anew as one placed today would get it, whatever it stands in now. Its
      * owner's progress, the altar, its pedestals and how far it has turned the room stay. Changes nothing
-     * and returns the refusal when something is in the way; null when the altar's world is not loaded.
+     * and returns the refusal when something is in the way; null when the altar's
+     * world is not loaded or chambers are switched off (placement.room.enabled).
      */
     static AltarRoom.Plan rebuild(BloodAltar altar) {
         Block target = altar.block();
-        if (target == null) {
+        if (target == null || !BloodConfig.roomEnabled()) {
             return null;
         }
         AltarRoom.Plan room = AltarRoom.plan(target, side(altar.getYaw()), altar);
@@ -288,7 +289,7 @@ public final class AltarService {
         String next = record != null ? AnimalRiteService.next(player, record) : null;
         if (next != null) {
             WhisperService.tell(player, "blood.altar.next." + next,
-                    "left", String.valueOf(AnimalConfig.speciesRequired() - record.getSpecies().size()));
+                    "left", String.valueOf(Math.max(0, AnimalConfig.speciesRequired() - record.getSpecies().size())));
         }
     }
 

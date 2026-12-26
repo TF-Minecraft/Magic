@@ -67,6 +67,21 @@ class CorruptionAndCluesTest {
   }
 
   @Test
+  void rulesForDeepslateTurnWhateverTheChamberIsLaidIn() throws Exception {
+    config("placement:\n  room:\n    design:\n      walls: [CALCITE]\n");
+    Block block = room().getRelative(0, -1, 0);
+    var deep = new CorruptionConfig.Rule(0, 5, java.util.Set.of(Material.DEEPSLATE), CorruptionConfig.Placement.CONVERT, List.of(Material.NETHERRACK));
+    var plain = new CorruptionConfig.Rule(0, 5, java.util.Set.of(Material.STONE), CorruptionConfig.Placement.CONVERT, List.of(Material.NETHERRACK));
+    for (Material laid : List.of(Material.DEEPSLATE, Material.CALCITE, Material.DEEPSLATE_TILES, Material.POLISHED_BASALT)) {
+      block.setType(laid);
+      assertTrue(AltarCorruption.fits(deep, block), laid.name());
+      assertFalse(AltarCorruption.fits(plain, block), laid.name());
+    }
+    block.setType(Material.DEEPSLATE_BRICK_STAIRS);
+    assertFalse(AltarCorruption.fits(deep, block));
+  }
+
+  @Test
   void spreadConvertsDecoratesWithinBudgetAndRestoreUndoesIt() throws Exception {
     config(String.join("\n", "corruption:", "  levels:", "    0: { radius: 3, max_blocks: 12 }",
         "  convert:", "    - { min_level: 0, from: [STONE], to: [NETHERRACK] }",

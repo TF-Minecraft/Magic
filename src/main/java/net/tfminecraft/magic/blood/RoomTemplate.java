@@ -58,6 +58,16 @@ public final class RoomTemplate {
         return altarLight;
     }
 
+    /** Whether the chamber's floor, walls, pillars or ceiling are laid in this block. */
+    static boolean lays(Material type) {
+        for (Part part : Part.values()) {
+            if (!part.hollow() && BLOCKS.getOrDefault(part, part.blocks).contains(type)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static List<Material> solids(List<String> raw, Part part, Logger log) {
         List<Material> out = new ArrayList<>();
         for (String name : raw) {
