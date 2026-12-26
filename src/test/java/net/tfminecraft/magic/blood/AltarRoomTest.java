@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,134 +34,406 @@ class AltarRoomTest {
     assertTrue(BloodConfig.load(temp.resolve("r.yml").toFile(), fx.logger));
   }
 
-  @Test
-  void aNearlyOpenRoomIsCarvedAndItsFloorHolesFilled() throws Exception {
-    config("placement:\n  min_cover: 1\n  cover_scan_height: 4\n");
-    assertEquals(9, AltarRoom.size());
-    fx.open(-4, 10, -4, 4, 11, 4);
-    fx.open(5, 10, 2, 5, 11, 2);
-    Block target = fx.pocket(0, 10, 0);
-    Block hole = fx.world.getBlockAt(3, 9, 3);
-    hole.setType(Material.AIR);
-    Block standing = fx.world.getBlockAt(0, 30, 0);
-    standing.setType(Material.DEEPSLATE);
+  Material at(int x, int y, int z) {
+    return fx.world.getBlockAt(x, y, z).getType();
+  }
 
-    AltarRoom.Plan plan = AltarRoom.plan(target, standing);
-    assertEquals(AltarRoom.Verdict.OK, plan.verdict());
-    assertEquals(81, plan.carve().size());
-    assertEquals(java.util.Map.of(hole, Material.DEEPSLATE), plan.lay());
-    assertTrue(plan.lights().isEmpty());
-    plan.apply();
-    assertEquals(Material.AIR, fx.world.getBlockAt(4, 12, -4).getType());
-    assertEquals(Material.AIR, fx.world.getBlockAt(0, 12, 0).getType());
-    assertEquals(Material.DEEPSLATE, hole.getType());
-    assertEquals(Material.STONE, fx.world.getBlockAt(5, 11, 0).getType());
+  /** The chamber drawn from above at this height, north up: one letter per block. */
+  String drawn(int y) {
+    StringBuilder out = new StringBuilder();
+    for (int z = -6; z <= 8; z++) {
+      for (int x = -6; x <= 6; x++) {
+        Material type = at(x, y, z);
+        out.append(switch (type) {
+          case AIR -> '.';
+          case STONE -> ' ';
+          case DEEPSLATE_TILES, CRACKED_DEEPSLATE_TILES -> 't';
+          case DEEPSLATE_BRICKS, CRACKED_DEEPSLATE_BRICKS -> '#';
+          case POLISHED_BLACKSTONE -> 'o';
+          case POLISHED_DEEPSLATE -> '=';
+          case POLISHED_BASALT -> 'I';
+          case CHISELED_DEEPSLATE -> 'X';
+          case DEEPSLATE_BRICK_STAIRS -> 'v';
+          case LANTERN -> 'L';
+          case CANDLE -> 'c';
+          case LIGHT -> '*';
+          default -> '?';
+        });
+      }
+      out.append('\n');
+    }
+    return out.toString();
   }
 
   @Test
-  void tooMuchRockSomethingThatWillNotMoveOrTheSkyRefuseIt() throws Exception {
-    config("placement:\n  min_cover: 2\n  cover_scan_height: 4\n  room:\n    max_changes: 100\n");
+  void inBareRockTheWholeChamberIsBuiltWithItsGateBehindTheMage() {
     Block target = fx.pocket(0, 10, 0);
-    assertEquals(AltarRoom.Verdict.TOO_MUCH, AltarRoom.plan(target, null).verdict());
+    fx.world.loadChunk(-1, -1);
+    fx.world.loadChunk(-1, 0);
+    fx.world.loadChunk(0, -1);
+    assertEquals(9, AltarRoom.size());
+    AltarRoom.Plan plan = AltarRoom.plan(target, BlockFace.SOUTH);
+    assertEquals(AltarRoom.Verdict.OK, plan.verdict());
+    assertEquals(BlockFace.SOUTH, plan.gate());
+    plan.apply();
+    // The floor: tiles, with the ring that joins the pedestals and a slab of it under the altar.
+    assertEquals(Material.POLISHED_BLACKSTONE, at(4, 9, 0));
+    assertEquals(Material.POLISHED_BLACKSTONE, at(-3, 9, 3));
+    assertEquals(Material.POLISHED_BLACKSTONE, at(1, 9, -1));
+    assertEquals(Material.POLISHED_BLACKSTONE, at(2, 9, 5), "the gate's threshold");
+    assertTrue(at(2, 9, 2).name().endsWith("DEEPSLATE_TILES"));
+    assertEquals(String.join("\n",
+        "             ",
+        "  =========  ",
+        " =X.......X= ",
+        " =.........= ",
+        " =.........= ",
+        " =.........= ",
+        " =.........= ",
+        " =.........= ",
+        " =.........= ",
+        " =.........= ",
+        " =X.......X= ",
+        "  =X.....X=  ",
+        "    .....    ",
+        "    .....    ",
+        "    .....    ", ""), drawn(10));
+    assertEquals(String.join("\n",
+        "             ",
+        "  ##c#c#c##  ",
+        " #I.......I# ",
+        " #.........# ",
+        " c.........c ",
+        " #.........# ",
+        " #....*....# ",
+        " #.........# ",
+        " c.........c ",
+        " #.........# ",
+        " #I.......I# ",
+        "  #I.....I#  ",
+        "    .....    ",
+        "    .....    ",
+        "    .....    ", ""), drawn(11));
+    assertEquals(String.join("\n",
+        "             ",
+        "  ttttttttt  ",
+        " tX.......Xt ",
+        " t.L.....L.t ",
+        " t.........t ",
+        " t.........t ",
+        " t.........t ",
+        " t.........t ",
+        " t.........t ",
+        " t.L.....L.t ",
+        " tX.......Xt ",
+        "  tXv...vXt  ",
+        "    .....    ",
+        "    .....    ",
+        "    .....    ", ""), drawn(13));
+    assertEquals(String.join("\n",
+        "             ",
+        "             ",
+        "  #########  ",
+        "  ##vvvvv##  ",
+        "  #v.....v#  ",
+        "  #v.....v#  ",
+        "  #v.....v#  ",
+        "  #v.....v#  ",
+        "  #v.....v#  ",
+        "  ##vvvvv##  ",
+        "  #########  ",
+        "    ttttt    ",
+        "             ",
+        "             ",
+        "             ", ""), drawn(14));
+    assertEquals(Material.CHISELED_DEEPSLATE, at(0, 15, 0));
+    assertTrue(at(3, 15, 3).name().endsWith("DEEPSLATE_BRICKS"));
+    assertEquals(Material.STONE, at(4, 15, 0));
+    // Stairs hang from the ceiling with their backs outward; lanterns hang; the candles wait unlit.
+    assertEquals("minecraft:deepslate_brick_stairs[facing=west,half=top,shape=straight,waterlogged=false]",
+        sorted(fx.world.getBlockAt(-3, 14, 0)));
+    for (var stair : java.util.Map.of(fx.world.getBlockAt(3, 14, 1), BlockFace.EAST, fx.world.getBlockAt(1, 14, -3),
+        BlockFace.NORTH, fx.world.getBlockAt(1, 14, 3), BlockFace.SOUTH, fx.world.getBlockAt(2, 13, 5), BlockFace.EAST,
+        fx.world.getBlockAt(-2, 13, 5), BlockFace.WEST).entrySet()) {
+      assertEquals(stair.getValue(),
+          ((org.bukkit.block.data.type.Stairs) stair.getKey().getBlockData()).getFacing(), stair.getKey().toString());
+    }
+    var lantern = org.mockito.Mockito.mock(org.bukkit.block.data.type.Lantern.class);
+    assertSame(lantern, RoomTemplate.turned(lantern, BlockFace.UP));
+    org.mockito.Mockito.verify(lantern).setHanging(true);
+    var candle = (org.bukkit.block.data.type.Candle) fx.world.getBlockAt(5, 11, 2).getBlockData();
+    assertEquals(3, candle.getCandles());
+    assertFalse(candle.isLit());
+    assertEquals(7, ((org.bukkit.block.data.Levelled) fx.world.getBlockAt(0, 11, 0).getBlockData()).getLevel());
+  }
 
-    fx.open(-4, 10, -4, 4, 12, 4);
-    assertEquals(AltarRoom.Verdict.SEALED, AltarRoom.plan(target, null).verdict());
-    // A hole in the corner or one block high is no way out.
-    fx.open(5, 10, 5, 5, 11, 5);
-    fx.open(5, 10, -2, 5, 10, -2);
-    assertEquals(AltarRoom.Verdict.SEALED, AltarRoom.plan(target, null).verdict());
-    fx.open(5, 10, 2, 5, 11, 2);
-    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, null).verdict());
+  private static String sorted(Block block) {
+    String raw = block.getBlockData().getAsString();
+    int open = raw.indexOf('[');
+    String[] parts = raw.substring(open + 1, raw.length() - 1).split(",");
+    java.util.Arrays.sort(parts);
+    return raw.substring(0, open) + "[" + String.join(",", parts) + "]";
+  }
+
+  @Test
+  void theGateTakesTheBiggestWayInAndEveryOtherOpeningIsClosed() {
+    Block target = fx.room(0, 10, 0);
+    // The fixture's narrow doorway is on the east; a wider one runs further out in the north.
+    fx.open(3, 10, -9, 4, 11, -5);
+    fx.world.getBlockAt(4, 9, -7).setType(Material.AIR);
+    // A hole behind a niche in the west.
+    fx.open(-6, 11, 2, -6, 11, 2);
+    // Open at the feet only: no way in.
+    fx.open(-1, 10, 5, 1, 10, 9);
+    AltarRoom.Plan plan = AltarRoom.plan(target, BlockFace.SOUTH);
+    assertEquals(BlockFace.NORTH, plan.gate());
+    plan.apply();
+    assertTrue(at(5, 11, 1).name().endsWith("DEEPSLATE_BRICKS"));
+    assertEquals(Material.CANDLE, at(5, 11, 2));
+    assertTrue(at(-6, 11, 2).name().endsWith("DEEPSLATE_BRICKS"));
+    assertEquals(Material.STONE, at(-6, 12, 2));
+    // The passage behind the gate reaches along the wall to where the old way in arrives.
+    assertEquals(Material.AIR, at(4, 13, -6));
+    assertEquals(Material.AIR, at(-2, 10, -8));
+    assertEquals(Material.STONE, at(-3, 10, -8));
+    assertEquals(Material.STONE, at(-2, 10, -9));
+    assertTrue(at(4, 9, -7).name().endsWith("DEEPSLATE_TILES"));
+    assertEquals(Material.STONE, at(3, 9, -7));
+
+    // Equal ways in: the widest, and between equals the one behind the mage.
+    Block hall = fx.pocket(40, 10, 0);
+    fx.open(28, 10, -12, 52, 16, 12);
+    assertEquals(BlockFace.WEST, AltarRoom.plan(hall, BlockFace.WEST).gate());
+    fx.world.getBlockAt(33, 10, 0).setType(Material.STONE);
+    assertEquals(BlockFace.NORTH, AltarRoom.plan(hall, BlockFace.WEST).gate());
+  }
+
+  @Test
+  void whatWillNotMoveRefusesTheChamber() throws Exception {
+    config("placement:\n  min_cover: 2\n  cover_scan_height: 4\n");
+    Block target = fx.room(0, 10, 0);
+    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, BlockFace.EAST).verdict());
     for (var stubborn : java.util.Map.of(Material.WATER, AltarRoom.Verdict.LIQUID, Material.CHEST,
-        AltarRoom.Verdict.FIXTURE, Material.BEDROCK, AltarRoom.Verdict.BEDROCK).entrySet()) {
+        AltarRoom.Verdict.FIXTURE, Material.BEDROCK, AltarRoom.Verdict.BEDROCK, Material.OAK_DOOR,
+        AltarRoom.Verdict.FIXTURE, Material.OAK_FENCE_GATE, AltarRoom.Verdict.FIXTURE, Material.OAK_TRAPDOOR,
+        AltarRoom.Verdict.FIXTURE, Material.BARRIER, AltarRoom.Verdict.FIXTURE).entrySet()) {
       Block inTheWay = fx.world.getBlockAt(2, 11, 2);
       inTheWay.setType(stubborn.getKey());
-      assertEquals(stubborn.getValue(), AltarRoom.plan(target, null).verdict());
-      assertEquals(inTheWay, AltarRoom.plan(target, null).cause());
+      AltarRoom.Plan plan = AltarRoom.plan(target, BlockFace.EAST);
+      assertEquals(stubborn.getValue(), plan.verdict(), stubborn.getKey().name());
+      assertEquals(inTheWay, plan.cause());
+      assertNull(plan.gate());
     }
+    fx.world.getBlockAt(2, 11, 2).setType(Material.LIGHT);
+    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, BlockFace.EAST).verdict(), "an unseen light is nothing");
     fx.world.getBlockAt(2, 11, 2).setType(Material.AIR);
+    // Bedrock where stone belongs anyway may stay.
+    fx.world.getBlockAt(-3, 9, 1).setType(Material.BEDROCK);
+    AltarRoom.Plan rocky = AltarRoom.plan(target, BlockFace.EAST);
+    assertEquals(AltarRoom.Verdict.OK, rocky.verdict());
+    assertFalse(rocky.lay().containsKey(fx.world.getBlockAt(-3, 9, 1)));
     fx.world.getBlockAt(-3, 9, 1).setType(Material.LAVA);
-    assertEquals(AltarRoom.Verdict.LIQUID, AltarRoom.plan(target, null).verdict());
+    assertEquals(AltarRoom.Verdict.LIQUID, AltarRoom.plan(target, BlockFace.EAST).verdict());
     fx.world.getBlockAt(-3, 9, 1).setType(Material.STONE);
+    // Water beside rock the passage would be cut through; beside the closed walls it may lie.
+    fx.world.getBlockAt(9, 10, 1).setType(Material.WATER);
+    assertEquals(AltarRoom.Verdict.LIQUID, AltarRoom.plan(target, BlockFace.EAST).verdict());
+    fx.world.getBlockAt(9, 10, 1).setType(Material.STONE);
+    fx.world.getBlockAt(-6, 10, 1).setType(Material.WATER);
+    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, BlockFace.EAST).verdict());
 
-    Block other = fx.world.getBlockAt(1, 10, -2);
-    BloodAltar rival = BloodAltar.create("rival", "o", other, 0f, 1L);
-    BloodAltars.add(rival);
-    other.setType(Material.STONE);
-    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, null).verdict());
-    BloodAltars.remove(rival);
-    other.setType(Material.NETHERRACK);
-    BloodAltar elsewhere = BloodAltar.create("far", "o", fx.pocket(40, 10, 40), 0f, 1L);
-    elsewhere.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 10, -2, "minecraft:stone", "NETHERRACK"));
-    BloodAltars.add(elsewhere);
-    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, null).verdict());
-    other.setType(Material.AIR);
-
-    AltarRegions.setQuery(location -> location.getBlockX() == 4 ? List.of("claim") : List.of());
-    assertEquals(AltarRoom.Verdict.REGION, AltarRoom.plan(target, null).verdict());
+    AltarRegions.setQuery(location -> location.getBlockX() == 8 ? List.of("claim") : List.of());
+    assertEquals(AltarRoom.Verdict.REGION, AltarRoom.plan(target, BlockFace.EAST).verdict());
     AltarRegions.setQuery(location -> List.of());
 
-    // A narrow shaft down into the room is a way in, a wide one opens it, and the sky must not look down it.
-    fx.open(-4, 13, 3, -4, 16, 3);
-    ((org.mockbukkit.mockbukkit.block.BlockMock) fx.world.getBlockAt(-4, 13, 3)).setLightFromSky((byte) 0);
-    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, null).verdict());
-    ((org.mockbukkit.mockbukkit.block.BlockMock) fx.world.getBlockAt(-4, 13, 3)).setLightFromSky((byte) 9);
-    assertEquals(AltarRoom.Verdict.DAYLIGHT, AltarRoom.plan(target, null).verdict());
-    ((org.mockbukkit.mockbukkit.block.BlockMock) fx.world.getBlockAt(-4, 13, 3)).setLightFromSky((byte) 0);
-    fx.open(-4, 13, -4, -3, 16, 4);
-    for (int x = -4; x <= -3; x++) {
-      for (int z = -4; z <= 4; z++) {
-        ((org.mockbukkit.mockbukkit.block.BlockMock) fx.world.getBlockAt(x, 13, z)).setLightFromSky((byte) 0);
+    // A narrow shaft down into the room is closed again, a wide one opens the rock.
+    fx.open(-4, 14, 3, -4, 24, 3);
+    AltarRoom.Plan shaft = AltarRoom.plan(target, BlockFace.EAST);
+    assertEquals(AltarRoom.Verdict.OK, shaft.verdict());
+    assertTrue(shaft.lay().containsKey(fx.world.getBlockAt(-4, 14, 3)));
+    fx.open(-4, 14, -4, -3, 24, 4);
+    assertEquals(AltarRoom.Verdict.SHALLOW, AltarRoom.plan(target, BlockFace.EAST).verdict());
+    config("placement:\n  require_underground: false\n  room:\n    design:\n      altar_light: 0\n");
+    AltarRoom.Plan dark = AltarRoom.plan(target, BlockFace.EAST);
+    assertEquals(AltarRoom.Verdict.OK, dark.verdict());
+    assertNull(dark.glow());
+    config("placement:\n  room:\n    enabled: false\n");
+    AltarRoom.Plan off = AltarRoom.plan(target, BlockFace.EAST);
+    assertEquals(AltarRoom.Verdict.OK, off.verdict());
+    assertNull(off.gate());
+    off.apply();
+    off.settle(target, null);
+    assertEquals(4, AltarRoom.corners(target, null).size());
+  }
+
+  @Test
+  void anotherAltarsGroundRefusesTheChamber() {
+    Block target = fx.room(0, 10, 0);
+    BloodAltar near = BloodAltar.create("near", "o", fx.pocket(1, 10, -2), 0f, 1L);
+    BloodAltars.add(near);
+    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, BlockFace.EAST).verdict());
+    BloodAltars.remove(near);
+    BloodAltar beside = BloodAltar.create("beside", "o", fx.pocket(-13, 10, 0), 0f, 1L);
+    BloodAltars.add(beside);
+    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, BlockFace.EAST).verdict(), "its locked rock");
+    BloodAltars.remove(beside);
+    BloodAltar far = BloodAltar.create("far", "o", fx.pocket(40, 10, 40), 0f, 1L);
+    far.getCorrupted().add(new BloodAltar.CorruptedBlock(0, 14, 4, "minecraft:stone", "NETHERRACK"));
+    BloodAltars.add(far);
+    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, BlockFace.EAST).verdict());
+    fx.world.getBlockAt(0, 14, 4).setType(Material.NETHERRACK);
+    assertEquals(AltarRoom.Verdict.ALTAR, AltarRoom.plan(target, BlockFace.EAST).verdict());
+  }
+
+  @Test
+  void whoeverStandsWhereItClosesIsSetDownBeforeTheAltar() {
+    Block target = fx.room(0, 10, 0);
+    PlayerMock mage = fx.player("mage");
+    AltarRoom.Plan plan = AltarRoom.plan(target, BlockFace.EAST);
+    // Outside its open part, the mage is brought in; inside, left where they are.
+    mage.teleport(new org.bukkit.Location(fx.world, 5.5, 14, 0.5, 30f, 10f));
+    PlayerMock friend = fx.server.addPlayer("Friend");
+    friend.teleport(new org.bukkit.Location(fx.world, 0.5, 15.5, 4.5));
+    PlayerMock buried = fx.server.addPlayer("Buried");
+    buried.teleport(new org.bukkit.Location(fx.world, 5.5, 10, -2.5));
+    PlayerMock ducked = fx.server.addPlayer("Ducked");
+    ducked.teleport(new org.bukkit.Location(fx.world, 0.5, 13, 3.5));
+    var item = fx.world.dropItem(new org.bukkit.Location(fx.world, 5.5, 10, 1.5), new org.bukkit.inventory.ItemStack(Material.STONE));
+    plan.apply();
+    plan.settle(target, mage);
+    assertEquals(new org.bukkit.Location(fx.world, 2.5, 10, 0.5, 30f, 10f), mage.getLocation());
+    assertEquals(4.5, friend.getLocation().getZ(), "above the rock, not in it");
+    assertEquals(2.5, buried.getLocation().getX());
+    assertEquals(2.5, ducked.getLocation().getX(), "their head was in the ceiling");
+    assertEquals(5.5, item.getLocation().getX());
+    mage.teleport(new org.bukkit.Location(fx.world, 4.5, 15, 0.5));
+    plan.settle(target, mage);
+    assertEquals(2.5, mage.getLocation().getX(), "above the ceiling, shut out");
+    mage.teleport(new org.bukkit.Location(fx.world, -2.5, 10, 1.5));
+    plan.settle(target, mage);
+    assertEquals(-2.5, mage.getLocation().getX());
+  }
+
+  @Test
+  void theNichesLightOneForEachKindGiven() {
+    PlayerMock player = fx.player("mage");
+    BloodRecord record = fx.record("mage", BloodStage.ANIMAL);
+    Block target = fx.room(0, 10, 0);
+    assertEquals("blood.altar.placed",
+        AltarService.place(player, BloodItems.create(BloodItemKind.ALTAR, BloodFixture.id("mage")), target));
+    BloodAltar altar = BloodAltars.at(target);
+    assertEquals(BlockFace.EAST, altar.getGate());
+    assertEquals(0, lit());
+    record.addSpecies("cow");
+    record.addSpecies("pig");
+    AltarService.refresh(altar);
+    assertEquals(2, lit());
+    assertEquals(0, AltarService.candles(null));
+    record.setStage(BloodStage.HUNT);
+    Block broken = fx.world.getBlockAt(-5, 11, 0);
+    broken.setType(Material.STONE);
+    AltarService.refresh(altar);
+    assertEquals(6, lit(), "all that are left");
+    fx.world.unloadChunk(-1, -1);
+    record.setStage(BloodStage.ANIMAL);
+    AltarRoom.light(altar, 0);
+    altar.setGate(null);
+    AltarRoom.light(altar, 7);
+    BloodAltar lost = BloodAltar.create("x", "o", new org.mockbukkit.mockbukkit.world.WorldMock().getBlockAt(0, 10, 0), 0f, 1L);
+    AltarRoom.light(lost, 7);
+    assertTrue(lit() < 7);
+  }
+
+  int lit() {
+    int count = 0;
+    for (int x = -5; x <= 5; x++) {
+      for (int z = -5; z <= 5; z++) {
+        if (fx.world.getBlockAt(x, 11, z).getBlockData() instanceof org.bukkit.block.data.type.Candle candle && candle.isLit()) {
+          count++;
+        }
       }
     }
-    assertEquals(AltarRoom.Verdict.SHALLOW, AltarRoom.plan(target, null).verdict());
-    config("placement:\n  require_underground: false\n");
-    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, null).verdict());
-    config("placement:\n  room:\n    enabled: false\n");
-    AltarRoom.Plan off = AltarRoom.plan(fx.pocket(-30, 10, -30), null);
-    assertEquals(AltarRoom.Verdict.OK, off.verdict());
-    assertTrue(off.carve().isEmpty());
+    return count;
   }
 
   @Test
-  void theFloorIsThePlayersStoneElseTheAltarsElseStone() {
-    Block glass = fx.world.getBlockAt(0, 40, 0);
-    glass.setType(Material.GLASS);
-    Block barrier = fx.world.getBlockAt(1, 40, 0);
-    barrier.setType(Material.BARRIER);
-    Block tuff = fx.world.getBlockAt(2, 40, 0);
-    tuff.setType(Material.TUFF);
-    assertEquals(Material.TUFF, AltarRoom.floorOf(null, glass, barrier, tuff));
-    assertEquals(Material.STONE, AltarRoom.floorOf(glass, barrier));
-  }
-
-  @Test
-  void placingTheAltarShapesTheRoomOrSaysWhy() throws Exception {
-    config("placement:\n  room:\n    max_changes: 100\n");
+  void aRebuiltAltarKeepsItsProgressAndTakesTheNewChamber() throws Exception {
     PlayerMock player = fx.player("mage");
-    fx.record("mage", BloodStage.ANIMAL);
-    Block cramped = fx.pocket(0, 10, 0);
-    assertEquals("blood.altar.place.room_too_much",
-        AltarService.place(player, BloodItems.create(BloodItemKind.ALTAR, BloodFixture.id("mage")), cramped));
-    assertNull(BloodAltars.at(cramped));
+    BloodRecord record = fx.record("mage", BloodStage.ANIMAL);
+    record.addSpecies("cow");
+    Block target = fx.room(0, 10, 0);
+    target.setType(Material.BARRIER);
+    // As placed before chambers had a gate: a box three high with pedestals, some of it turned.
+    BloodAltar altar = BloodAltar.create(BloodFixture.id("mage"), "o", target, 90f, 1L);
+    fx.world.getBlockAt(4, 10, 0).setType(Material.BARRIER);
+    Block turned = fx.world.getBlockAt(1, 9, 0);
+    turned.setType(Material.REDSTONE_ORE);
+    altar.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 9, 0, "minecraft:stone", "REDSTONE_ORE"));
+    BloodAltars.add(altar);
+    assertNull(altar.getGate());
+
+    Block chest = fx.world.getBlockAt(2, 10, 3);
+    chest.setType(Material.CHEST);
+    AltarRoom.Plan refused = AltarService.rebuild(altar);
+    assertEquals(AltarRoom.Verdict.FIXTURE, refused.verdict());
+    assertEquals(chest, refused.cause());
+    assertEquals(Material.REDSTONE_ORE, turned.getType());
+    chest.setType(Material.BARRIER);
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict(), "not one of its pedestals");
+    chest.setType(Material.AIR);
+    Block beside = fx.world.getBlockAt(4, 10, 1);
+    beside.setType(Material.BARRIER);
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict(), "beside one");
+    beside.setType(Material.AIR);
+
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(BlockFace.EAST, altar.getGate());
+    assertEquals(Material.BARRIER, fx.world.getBlockAt(4, 10, 0).getType());
+    assertEquals(Material.BARRIER, target.getType());
+    assertEquals(1, lit());
+    assertEquals(Material.POLISHED_BLACKSTONE, turned.getType());
+    // Turning it again needs corruption rules; the bundled ones are loaded below.
+    BloodFixture.loadBundled(fx.logger);
+    altar.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 9, 0, "minecraft:polished_blackstone", "REDSTONE_ORE"));
+    altar.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 9, 1, "minecraft:polished_blackstone", "REDSTONE_ORE"));
+    turned.setType(Material.REDSTONE_ORE);
+    AltarCorruption.random = new java.util.Random(4);
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    AltarCorruption.random = new java.util.Random();
+    assertEquals(2, altar.getCorrupted().size());
+
+    BloodAltar lost = BloodAltar.create("x", "o", new org.mockbukkit.mockbukkit.world.WorldMock().getBlockAt(0, 10, 0), 0f, 1L);
+    assertNull(AltarService.rebuild(lost));
+    config("placement:\n  room:\n    enabled: false\n");
+    assertNull(AltarService.rebuild(altar), "with chambers switched off nothing is touched");
+    assertEquals(BlockFace.EAST, altar.getGate());
+    assertEquals(2, altar.getCorrupted().size());
+    assertNotNull(player);
   }
 
   @Test
-  void aDoorIsTheWayOutAndStaysWhereItIs() throws Exception {
-    config("placement:\n  room:\n    template:\n      walls: [STONE]\n");
-    Block target = fx.pocket(0, 10, 0);
-    Block foot = fx.world.getBlockAt(5, 10, 2);
-    Block head = fx.world.getBlockAt(5, 11, 2);
-    assertEquals(AltarRoom.Verdict.SEALED, AltarRoom.plan(target, null).verdict());
-    foot.setType(Material.OAK_DOOR);
-    head.setType(Material.OAK_DOOR);
-    AltarRoom.Plan plan = AltarRoom.plan(target, null);
-    assertEquals(AltarRoom.Verdict.OK, plan.verdict());
-    assertEquals(242, plan.carve().size());
-    assertFalse(plan.lay().containsKey(foot));
-    assertFalse(plan.lay().containsKey(head));
-    plan.apply();
-    assertEquals(Material.OAK_DOOR, foot.getType());
+  void bedrockMayStayOnlyWhereAFullBlockBelongs() {
+    assertEquals(List.of("VAULT", "LANTERN", "CANDLE", "OPEN"), java.util.Arrays.stream(ChamberShape.Part.values())
+        .filter(ChamberShape.Part::hollow).map(Enum::name).toList());
+  }
+
+  @Test
+  void theGateFacesTheWayTheMageStands() {
+    assertEquals(List.of(BlockFace.SOUTH, BlockFace.WEST, BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.EAST),
+        java.util.stream.Stream.of(0f, 90f, 180f, 270f, 360f, -90f).map(AltarService::side).toList());
+  }
+
+  @Test
+  void theSavedGateIsReadBackOrLeftOut() throws Exception {
+    BloodAltar altar = BloodAltar.create("x", "o", fx.pocket(0, 10, 0), 0f, 1L);
+    altar.setGate(BlockFace.WEST);
+    BloodAltars.add(altar);
+    BloodAltars.init(new BloodStore(temp.resolve("blood").toFile(), fx.logger));
+    assertEquals(BlockFace.WEST, BloodAltars.byId(altar.getId()).getGate());
+    var field = BloodAltar.class.getDeclaredField("gate");
+    field.setAccessible(true);
+    field.set(altar, "UPWARD");
+    assertNull(altar.getGate());
   }
 
   @Test
@@ -176,10 +449,11 @@ class AltarRoomTest {
     };
     fx.logger.addHandler(handler);
     Block target = fx.pocket(0, 10, 0);
-    assertEquals("blood.altar.place.room_sealed", AltarService.place(player, stone, target));
-    assertEquals(12, AltarOutline.parts(player.getUniqueId()));
+    fx.world.getBlockAt(1, 10, 1).setType(Material.BEDROCK);
+    assertEquals("blood.altar.place.room_bedrock", AltarService.place(player, stone, target));
+    assertEquals(13, AltarOutline.parts(player.getUniqueId()));
     var edges = fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class);
-    assertEquals(12, edges.size());
+    assertEquals(13, edges.size());
     for (var edge : edges) {
       assertFalse(edge.isVisibleByDefault());
       assertFalse(edge.isPersistent());
@@ -190,7 +464,7 @@ class AltarRoomTest {
     assertEquals("blood.altar.place.room_fixture", AltarService.place(player, stone, target));
     assertEquals(13, AltarOutline.parts(player.getUniqueId()));
     assertEquals(13, fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).size());
-    assertEquals(1, logged.stream().filter(line -> line.contains("refused (room_fixture)")).count());
+    assertEquals(1, logged.stream().filter(line -> line.contains("Blood altar refused (room_fixture)")).count());
     fx.server.getScheduler().performTicks(161);
     assertEquals(0, AltarOutline.parts(player.getUniqueId()));
     assertTrue(fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).isEmpty());

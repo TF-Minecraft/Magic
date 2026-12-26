@@ -32,7 +32,6 @@ import org.bukkit.block.data.Ageable;
 public final class AltarCorruption {
 
     private static final int ATTEMPTS = 24;
-    private static final int MAX_HEIGHT_REACH = 3;
     private static final BlockFace[] FACES = {
         BlockFace.UP, BlockFace.DOWN, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST
     };
@@ -68,7 +67,7 @@ public final class AltarCorruption {
 
     private static boolean changeOne(BloodAltar altar, Block center, int radius, List<CorruptionConfig.Rule> rules,
             boolean full) {
-        int height = Math.min(radius, MAX_HEIGHT_REACH);
+        int height = Math.min(radius, BloodConfig.roomHeight() + 1);
         Block above = center.getRelative(BlockFace.UP);
         Set<Long> turned = new HashSet<>();
         for (BloodAltar.CorruptedBlock entry : altar.getCorrupted()) {
@@ -154,12 +153,17 @@ public final class AltarCorruption {
     /** With turned set, decorations only grow on (or hang from) a block the altar has turned already. */
     static boolean fits(CorruptionConfig.Rule rule, Block block, Set<Long> turned) {
         return switch (rule.on()) {
-            case CONVERT -> rule.from().contains(block.getType()) && exposed(block);
+            case CONVERT -> takes(rule, block.getType()) && exposed(block);
             case FLOOR -> block.isEmpty() && rests(block.getRelative(BlockFace.DOWN))
                     && (turned == null || turned(turned, block.getRelative(BlockFace.DOWN)));
             case CEILING -> block.isEmpty() && rests(block.getRelative(BlockFace.UP))
                     && (turned == null || turned(turned, block.getRelative(BlockFace.UP)));
         };
+    }
+
+    /** A rule that turns deepslate turns the full blocks the chamber is laid in too, whatever the config makes them. */
+    private static boolean takes(CorruptionConfig.Rule rule, Material type) {
+        return rule.from().contains(type) || rule.from().contains(Material.DEEPSLATE) && RoomTemplate.lays(type);
     }
 
     private static boolean turned(Set<Long> turned, Block block) {
@@ -207,6 +211,11 @@ public final class AltarCorruption {
 
     /** Whether an altar changed this block and it still is what the altar made it. */
     public static boolean isCorrupted(Block block) {
+        return changedBy(block) != null;
+    }
+
+    /** The altar that changed this block, while it still is what that altar made it, or null. */
+    static BloodAltar changedBy(Block block) {
         String world = block.getWorld().getName();
         for (BloodAltar altar : BloodAltars.all()) {
             if (!world.equals(altar.getWorld())) {
@@ -214,11 +223,11 @@ public final class AltarCorruption {
             }
             for (BloodAltar.CorruptedBlock entry : altar.getCorrupted()) {
                 if (entry.x() == block.getX() && entry.y() == block.getY() && entry.z() == block.getZ()) {
-                    return block.getType().name().equals(entry.placed());
+                    return block.getType().name().equals(entry.placed()) ? altar : null;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     /** Puts back every journalled block that still is what the altar made it, newest first. */

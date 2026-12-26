@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -27,7 +28,7 @@ public final class BloodCommand {
             "list", "info", "stage", "path", "give", "whisper", "voice", "target", "bonds", "altar", "pool", "reset");
     private static final List<String> TARGET_ACTIONS = List.of("list", "reroll", "set", "skip");
     private static final String ARTEFACTS = "artefacts";
-    private static final List<String> ALTAR_ACTIONS = List.of("info", "tp", "refresh", "purify");
+    private static final List<String> ALTAR_ACTIONS = List.of("info", "tp", "refresh", "rebuild", "purify");
 
     private BloodCommand() {}
 
@@ -325,6 +326,7 @@ public final class BloodCommand {
                     "character", altar.getOwnerCharacter(), "where", altar.blockKey(),
                     "level", String.valueOf(altar.getLevel())));
             case "tp" -> teleport(sender, altar);
+            case "rebuild" -> rebuild(sender, altar);
             case "refresh" -> {
                 AltarService.refresh(altar);
                 sender.sendMessage(Messages.get("blood.admin.altar_refreshed", "level", String.valueOf(altar.getLevel())));
@@ -333,6 +335,21 @@ public final class BloodCommand {
                 AltarService.purify(altar, "purified by " + sender.getName());
                 sender.sendMessage(Messages.get("blood.admin.altar_purified", "where", altar.blockKey()));
             }
+        }
+    }
+
+    private static void rebuild(CommandSender sender, BloodAltar altar) {
+        AltarRoom.Plan room = AltarService.rebuild(altar);
+        if (room == null) {
+            sender.sendMessage(Messages.get("blood.admin.rebuild_unavailable"));
+        } else if (room.verdict() == AltarRoom.Verdict.OK) {
+            sender.sendMessage(Messages.get("blood.admin.altar_rebuilt", "where", altar.blockKey()));
+        } else {
+            Block cause = room.cause();
+            sender.sendMessage(Messages.get("blood.admin.rebuild_refused",
+                    "reason", room.verdict().name().toLowerCase(Locale.ROOT),
+                    "block", cause.getType().name().toLowerCase(Locale.ROOT),
+                    "where", cause.getX() + " " + cause.getY() + " " + cause.getZ()));
         }
     }
 

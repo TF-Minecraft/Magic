@@ -92,12 +92,22 @@ class ConfigEdgesTest {
   }
 
   @Test
-  void roomTemplatePartsKeepOnlySolidBlocks() throws Exception {
+  void chamberPartsKeepOnlySolidBlocksAndTheShippedOnesMatchTheBuiltIn() throws Exception {
     RoomTemplate.load(yaml("floor: [diamond, torch, nothing_at_all, stone]"), fx.logger);
-    assertTrue(RoomTemplate.hasFloor());
     for (int i = 0; i < 8; i++) {
-      assertEquals(Material.STONE, RoomTemplate.floor(new Random(i)));
+      assertEquals(Material.STONE, RoomTemplate.block(ChamberShape.Part.FLOOR, org.bukkit.block.BlockFace.NORTH, new Random(i)).getMaterial());
     }
+    var shipped = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+        new java.io.File("src/main/resources/wildmagic/bloodmagic/settings.yml"));
+    for (ChamberShape.Part part : ChamberShape.Part.values()) {
+      if (part.key != null) {
+        assertEquals(part.blocks.stream().map(Enum::name).toList(),
+            shipped.getStringList("placement.room.design." + part.key), part.name());
+      }
+    }
+    java.util.logging.Logger quiet = org.mockito.Mockito.mock(java.util.logging.Logger.class);
+    RoomTemplate.load(shipped.getConfigurationSection("placement.room.design"), quiet);
+    org.mockito.Mockito.verifyNoInteractions(quiet);
     RoomTemplate.reset();
   }
 }

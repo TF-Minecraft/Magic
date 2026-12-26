@@ -50,6 +50,12 @@ blood:
       ascended_true_dry: "{stone}The pool is dry. Everything you took is slipping away"
     sit_stranger: "#8c8c8c§oThe stone is cold under you. You cannot shake the feeling that it would rather you stood"
 
+    # Said after touch.animal: what the stone waits for now. {left}: how many kinds it still wants.
+    next:
+      ready: "{god}I am hungry. Lead me a beast from another's pen, child, and put the plain knife to it. Kinds I have yet to taste: {left}"
+      cooldown: "{god}I am still drinking the last one. Come back with another kind when it is gone. Kinds I have yet to taste: {left}"
+      bound: "{god}It lies ready. Put the knife to it again, and stay"
+
     stranger_touch: "#8c8c8c§oCold carved stone, dark in the seams. The longer you look at it, the less you want to touch it"
 
     place:
@@ -68,22 +74,19 @@ blood:
 
       hollow: "#8c8c8c§oThere is only empty air above. Carry it aside, under solid rock"
 
-      room_too_much: "#8c8c8c§oThe stone wants a chamber of its own: open floor {size} by {size}, {height} high, with it in the middle. Too much rock is in the way here"
       # The chamber's edges glow for the mage after each of these, with the block in the way.
       room_liquid: "#8c8c8c§oWater or fire runs too close. The stone will not share its chamber"
-      room_fixture: "#8c8c8c§oSomething here will not make way. Clear out what was built or stored here"
+      room_fixture: "#8c8c8c§oSomething here will not make way. Clear out whatever was built or stored here, doors too"
       room_bedrock: "#8c8c8c§oThe rock down here will not yield, not even to the stone. Carry it a little higher"
       room_altar: "#8c8c8c§oAnother stone already sleeps here. Carry this one elsewhere"
-      room_daylight: "#8c8c8c§oDaylight would fall straight into its chamber. Close the way above first"
       room_shallow: "#8c8c8c§oCarving its chamber here would open the rock to the sky. Go deeper"
-      room_sealed: "#8c8c8c§oOnce laid, its chamber cannot be changed. Leave it a way out first: an opening two blocks high in a wall"
       region: "#8c8c8c§oThis ground is claimed and watched. Find somewhere forgotten"
 
   animal:
 
     bind:
 
-      ok: "{stone}The beast goes rigid on the stone. Its heart hammers against the blade. Now"
+      ok: "{stone}The beast goes rigid on the stone, its heart hammering. Cut it now, before it breaks free"
 
       not_stage: "#8c8c8c§oThe stone wants nothing from it. Not yet"
 
@@ -105,6 +108,15 @@ blood:
       too_far: "{god}Too far. Lead it down to the stone"
 
       busy: "{god}One at a time. Finish what lies on the stone"
+
+    # Someone else's animal taken by the lead, and one brought into the chamber: the stone wants it (when it
+    # does not, the bind line that says why). use_knife: striking it there with anything but the ritual knife.
+    wanted: "{god}Yes. That one. Bring it down to me, child"
+    arrived: "{god}That one will do, child. Put the plain knife to it"
+    use_knife: "{god}Not with that, child. Only the plain knife opens it for me"
+    # A bound animal about to break free, and a mage about to step too far from a bleeding one.
+    slipping: "{stone}The beast strains against the stone. It will not hold much longer. Cut it"
+    stay: "{stone}The stone pulls at you as you turn away. Any further and all of it is spilled"
 
     spoiled: "#8c8c8c§oThe beast dies off the stone. Its blood sinks into the dirt, and the stone gets none of it"
     # The rite: the cut, halfway through the bleeding, and stepping away before it is over.
@@ -274,7 +286,7 @@ blood:
 
   admin:
 
-    usage: "#aaaaaaUsage: /magic blood list | info <player> | stage <player> <stage> | path <player> <path> | give <player> <altar|ritual_knife|blood_knife|artefacts> | whisper <player> [amount] | voice <player> | target <player> <list|reroll|skip|set <name>> | bonds <player> | altar <info|tp|refresh|purify> <player|altar id> | pool <player> [amount] | reset <player>"
+    usage: "#aaaaaaUsage: /magic blood list | info <player> | stage <player> <stage> | path <player> <path> | give <player> <altar|ritual_knife|blood_knife|artefacts> | whisper <player> [amount] | voice <player> | target <player> <list|reroll|skip|set <name>> | bonds <player> | altar <info|tp|refresh|rebuild|purify> <player|altar id> | pool <player> [amount] | reset <player>"
 
     no_record: "#aaaaaa{player} ({character}) has no blood path."
 
@@ -303,6 +315,12 @@ blood:
     no_altar: "#ff5555No altar found for {target}."
 
     altar_refreshed: "#55ff55Altar refreshed at level {level}."
+
+    altar_rebuilt: "#55ff55Chamber of the altar at {where} rebuilt."
+
+    rebuild_refused: "#ff5555Not rebuilt ({reason}): {block} at {where} is in the way. Nothing was changed."
+
+    rebuild_unavailable: "#ff5555Not rebuilt: the altar's world must be loaded and chambers switched on (placement.room.enabled)."
 
     altar_purified: "#55ff55Altar at {where} purified."
 

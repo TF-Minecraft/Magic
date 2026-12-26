@@ -68,7 +68,9 @@ class BloodConfigTest {
     assertEquals(3, BloodConfig.minCover());
     assertEquals(400, BloodConfig.coverScanHeight());
     assertEquals(12, BloodConfig.shaftColumns());
-    assertEquals(330, BloodConfig.roomMaxChanges());
+    assertEquals(4, BloodConfig.roomHeight());
+    assertEquals(java.util.List.of(10, 8, 8, 6), java.util.List.of(BloodConfig.lockSides(), BloodConfig.lockGate(),
+        BloodConfig.lockAbove(), BloodConfig.lockBelow()));
     assertEquals(2, AnimalConfig.maxPerOwner());
     assertTrue(BloodConfig.denyRegions());
     assertFalse(BloodConfig.regionAllowed("spawn"));

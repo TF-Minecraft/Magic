@@ -29,6 +29,9 @@ public final class AltarService {
 
     private static final String REFUSED = "blood.altar.place.";
     private static final long REFUSAL_LOG_MILLIS = 30_000L;
+    private static final int NICHES = 7;
+    /** How often a rebuilt chamber is turned toward what it was: not every try finds a block. */
+    private static final int TURN_ROUNDS = 10;
 
     private record Refusal(String reason, long at) {}
 
@@ -50,7 +53,7 @@ public final class AltarService {
     public static String place(Player player, ItemStack hand, Block target) {
         String outcome = attempt(player, hand, target);
         if (outcome.startsWith(REFUSED)) {
-            logRefusal(player, target, outcome.substring(REFUSED.length()));
+            logRefusal(player, target, "altar", outcome.substring(REFUSED.length()));
         } else {
             LAST_REFUSAL.remove(player.getUniqueId());
             AltarOutline.hide(player.getUniqueId());
@@ -59,14 +62,15 @@ public final class AltarService {
     }
 
     /** Where mages get stuck, for staff: once per reason and half minute, as a held click repeats it. */
-    private static void logRefusal(Player player, Block target, String reason) {
+    static void logRefusal(Player player, Block target, String what, String reason) {
         long now = refusalClock.getAsLong();
         Refusal last = LAST_REFUSAL.get(player.getUniqueId());
-        if (last != null && last.reason().equals(reason) && now - last.at() < REFUSAL_LOG_MILLIS) {
+        String key = what + " " + reason;
+        if (last != null && last.reason().equals(key) && now - last.at() < REFUSAL_LOG_MILLIS) {
             return;
         }
-        LAST_REFUSAL.put(player.getUniqueId(), new Refusal(reason, now));
-        Magic.plugin.getLogger().info("[Magic] Blood altar refused (" + reason + ") for " + player.getName()
+        LAST_REFUSAL.put(player.getUniqueId(), new Refusal(key, now));
+        Magic.plugin.getLogger().info("[Magic] Blood " + what + " refused (" + reason + ") for " + player.getName()
                 + " at " + target.getWorld().getName() + " " + target.getX() + " " + target.getY() + " " + target.getZ());
     }
 
@@ -103,14 +107,15 @@ public final class AltarService {
             return "blood.altar.place.region";
         }
         // The altar is the middle of a meditation circle: its room is shaped to hold the pedestals.
-        AltarRoom.Plan room = AltarRoom.plan(target, player.getLocation().getBlock().getRelative(BlockFace.DOWN));
+        float yaw = player.getLocation().getYaw() + 180f;
+        AltarRoom.Plan room = AltarRoom.plan(target, side(yaw));
         if (room.verdict() != AltarRoom.Verdict.OK) {
             AltarOutline.show(player, target, room.cause());
             return room.verdict() == AltarRoom.Verdict.REGION ? "blood.altar.place.region"
                     : REFUSED + "room_" + room.verdict().name().toLowerCase(Locale.ROOT);
         }
         // The chamber reaches past the altar's block: claims and installations at its corners get their say too.
-        for (Block corner : AltarRoom.corners(target)) {
+        for (Block corner : AltarRoom.corners(target, room.gate())) {
             BlockPlaceEvent edge = new BlockPlaceEvent(corner, corner.getState(), corner.getRelative(BlockFace.DOWN),
                     new ItemStack(Material.STONE), player, true, EquipmentSlot.HAND);
             Bukkit.getPluginManager().callEvent(edge);
@@ -119,11 +124,14 @@ public final class AltarService {
             }
         }
         room.apply();
-        BloodAltar altar = BloodAltar.create(character, player.getUniqueId().toString(), target,
-                player.getLocation().getYaw() + 180f, System.currentTimeMillis());
+        room.settle(target, player);
+        BloodAltar altar = BloodAltar.create(character, player.getUniqueId().toString(), target, yaw,
+                System.currentTimeMillis());
+        altar.setGate(room.gate());
         altar.setLevel(BloodProgress.level(record));
         AltarDisplays.ensure(altar);
         AltarPedestals.place(altar, target);
+        AltarRoom.light(altar, candles(record));
         BloodAltars.add(altar);
         record.setAltarId(altar.getId());
         BloodRecords.save(record);
@@ -134,15 +142,62 @@ public final class AltarService {
         return "blood.altar.placed";
     }
 
+    /** The side of an altar that something at this yaw faces. */
+    static BlockFace side(float yaw) {
+        return AltarRoom.SIDES.get(Math.floorMod(Math.round(yaw / 90f) + 2, AltarRoom.SIDES.size()));
+    }
+
+    /** How many of the chamber's seven niche candles burn: one for each kind of animal given, all once that is done. */
+    static int candles(BloodRecord record) {
+        if (record == null) {
+            return 0;
+        }
+        return record.getStage().atLeast(BloodStage.CHOICE) ? NICHES
+                : Math.min(NICHES, record.getSpecies().size() * NICHES / AnimalConfig.speciesRequired());
+    }
+
+    /**
+     * Builds the altar's chamber anew as one placed today would get it, whatever it stands in now. Its
+     * owner's progress, the altar, its pedestals and how far it has turned the room stay. Changes nothing
+     * and returns the refusal when something is in the way; null when the altar's
+     * world is not loaded or chambers are switched off (placement.room.enabled).
+     */
+    static AltarRoom.Plan rebuild(BloodAltar altar) {
+        Block target = altar.block();
+        if (target == null || !BloodConfig.roomEnabled()) {
+            return null;
+        }
+        AltarRoom.Plan room = AltarRoom.plan(target, side(altar.getYaw()), altar);
+        if (room.verdict() != AltarRoom.Verdict.OK) {
+            return room;
+        }
+        int turned = altar.getCorrupted().size();
+        AltarCorruption.restore(altar);
+        room.apply();
+        room.settle(target, null);
+        altar.setGate(room.gate());
+        AltarPedestals.place(altar, target);
+        refresh(altar);
+        for (int round = 0; round < TURN_ROUNDS; round++) {
+            AltarCorruption.spread(altar, turned - altar.getCorrupted().size());
+        }
+        BloodAltars.save();
+        Magic.plugin.getLogger().info("[Magic] Blood altar " + altar.getId() + " at " + altar.blockKey()
+                + ": chamber rebuilt, gate " + room.gate());
+        return room;
+    }
+
     /** Re-reads the owner's progress into the altar's level and look. */
     public static void refresh(BloodAltar altar) {
-        int level = BloodProgress.level(BloodRecords.get(altar.getOwnerCharacter()));
+        BloodRecord record = BloodRecords.get(altar.getOwnerCharacter());
+        int level = BloodProgress.level(record);
         boolean changed = level != altar.getLevel();
         if (level > altar.getLevel()) {
             BloodFx.play("altar_awakens", altar.center());
         }
         altar.setLevel(level);
         changed |= AltarDisplays.ensure(altar);
+        AltarRoom.light(altar, candles(record));
         if (changed) {
             BloodAltars.save();
         }
@@ -231,6 +286,11 @@ public final class AltarService {
             key += "_" + BloodPool.state(record);
         }
         WhisperService.tell(player, owner ? "blood.altar.touch." + key : "blood.altar.stranger_touch");
+        String next = record != null ? AnimalRiteService.next(player, record) : null;
+        if (next != null) {
+            WhisperService.tell(player, "blood.altar.next." + next,
+                    "left", String.valueOf(Math.max(0, AnimalConfig.speciesRequired() - record.getSpecies().size())));
+        }
     }
 
     /** The stage (and, once chosen, the path) a line is written for: animal, choice, hunt, final_true... */

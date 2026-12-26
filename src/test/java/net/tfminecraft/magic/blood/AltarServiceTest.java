@@ -275,7 +275,7 @@ class AltarServiceTest {
       fx.record("mage", BloodStage.ANIMAL);
       ItemStack item = altarItem(fx, "mage");
       java.nio.file.Files.writeString(temp.resolve("tight.yml"),
-          "enabled: true\nplacement:\n  min_cover: 1\n  cover_scan_height: 4\n  room:\n    max_changes: 1\n");
+          "enabled: true\nplacement:\n  min_cover: 1\n  cover_scan_height: 4\n");
       assertTrue(BloodConfig.load(temp.resolve("tight.yml").toFile(), fx.logger));
       List<String> logged = new java.util.ArrayList<>();
       java.util.logging.Handler ear = new java.util.logging.Handler() {
@@ -289,11 +289,12 @@ class AltarServiceTest {
       logger.addHandler(ear);
       try {
         Block target = fx.pocket(0, 10, 0);
-        assertEquals("blood.altar.place.room_too_much", AltarService.place(player, item, target));
-        assertEquals("blood.altar.place.room_too_much", AltarService.place(player, item, target));
+        fx.world.getBlockAt(2, 10, 2).setType(Material.CHEST);
+        assertEquals("blood.altar.place.room_fixture", AltarService.place(player, item, target));
+        assertEquals("blood.altar.place.room_fixture", AltarService.place(player, item, target));
         assertEquals(1, logged.size(), logged::toString);
-        assertTrue(logged.getFirst().contains("(room_too_much)"), logged::toString);
-        assertEquals(12, AltarOutline.parts(player.getUniqueId()));
+        assertTrue(logged.getFirst().contains("(room_fixture)"), logged::toString);
+        assertEquals(13, AltarOutline.parts(player.getUniqueId()));
         long later = System.currentTimeMillis() + 31_000L;
         AltarService.refusalClock = () -> later;
         AltarService.place(player, item, target);

@@ -7,16 +7,16 @@ animal:
   species_required: 7
   # Rolling window between two animal sacrifices.
   cooldown_hours: 24
-  # How close to the altar the animal must be when the knife binds it.
-  bind_range: 4
-  # A bound animal breaks free after this many seconds.
-  bind_seconds: 20
+  # How close to the altar the animal must be when the knife binds it. 6 reaches every corner of the chamber.
+  bind_range: 6
+  # A bound animal breaks free after this many seconds; its mage is warned 10 seconds before.
+  bind_seconds: 30
   # The rite after the cut: it bleeds out on the stone this long while its mage stays within stay_range
   # blocks of the altar (further, or switching character or leaving, spills it, wasted). Its heart beats
   # at these seconds of the bleeding, slowing toward the end.
   rite:
     bleed_seconds: 15
-    stay_range: 4
+    stay_range: 6
     heartbeats: [0, 1, 2, 3, 5, 7, 10, 13]
     # Played to the mage alone from the cut, stopped when the stone drinks or the blood is spilled.
     # sound: a resource pack sound id (blank for none); category: the client volume slider it follows.

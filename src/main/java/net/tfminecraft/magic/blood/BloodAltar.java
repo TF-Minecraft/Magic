@@ -8,6 +8,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 
 /** A placed altar. Saved in data/bloodmagic/altars.json. */
 public final class BloodAltar {
@@ -26,6 +27,8 @@ public final class BloodAltar {
     private String displayId;
     private long placedAt;
     private long lastSpreadAt;
+    /** The side its chamber's way in is on; null on altars from before chambers had a gate. */
+    private String gate;
     /** Blocks the altar changed, oldest first, so purification can put them back. */
     private List<CorruptedBlock> corrupted = new ArrayList<>();
     /** Furniture ids of the pedestals the altar set out around itself. */
@@ -129,6 +132,20 @@ public final class BloodAltar {
 
     public void setLastSpreadAt(long lastSpreadAt) {
         this.lastSpreadAt = lastSpreadAt;
+    }
+
+    /** The side the chamber's gate is on, or null when it has none recorded. */
+    public BlockFace getGate() {
+        for (BlockFace side : AltarRoom.SIDES) {
+            if (side.name().equals(gate)) {
+                return side;
+            }
+        }
+        return null;
+    }
+
+    public void setGate(BlockFace gate) {
+        this.gate = gate != null ? gate.name() : null;
     }
 
     public List<CorruptedBlock> getCorrupted() {
