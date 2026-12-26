@@ -328,7 +328,7 @@ public final class WhisperService {
         }
     }
 
-    /** While the stone is still carried, either voice says where it wants to lie. False without such lines. */
+    /** While the stone is still carried, either voice says where it wants to lie. False without the stone or such lines. */
     private static boolean speakUnplaced(Player player) {
         List<WhisperConfig.Speaker> speakers = new ArrayList<>();
         for (WhisperConfig.Speaker one : WhisperConfig.Speaker.values()) {
@@ -336,13 +336,15 @@ public final class WhisperService {
                 speakers.add(one);
             }
         }
-        if (speakers.isEmpty()) {
-            return false;
-        }
+        boolean carried = false;
         for (ItemStack item : player.getInventory().getContents()) {
             if (BloodItems.is(item, BloodItemKind.ALTAR)) {
                 BloodItems.relore(item);
+                carried = true;
             }
+        }
+        if (!carried || speakers.isEmpty()) {
+            return false;
         }
         WhisperConfig.Speaker speaker = speakers.get(random.nextInt(speakers.size()));
         List<String> lines = WhisperConfig.voice(speaker).unplaced();

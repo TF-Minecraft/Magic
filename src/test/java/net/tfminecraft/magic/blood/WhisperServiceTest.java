@@ -338,6 +338,11 @@ class WhisperServiceTest {
     record.setStage(BloodStage.WHISPERED);
     WhisperService.speakNext(player, record);
     assertEquals(BloodStage.ANIMAL, record.getStage());
+    while (player.nextMessage() != null) {}
+    // This config has no lines for a stone still carried, nor any other for this stage.
+    player.getInventory().setItem(4, BloodItems.create(BloodItemKind.ALTAR, record.getCharacterId()));
+    WhisperService.speakNext(player, record);
+    assertNull(player.nextMessage());
     WhisperService.speak(player, WhisperConfig.Speaker.GOD, "plain");
     assertEquals("plain", player.nextMessage());
   }
@@ -469,6 +474,14 @@ class WhisperServiceTest {
       assertTrue(said.matches(".*(set it on bare rock|a way out, child|still in my pack).*"), said);
     }
     assertEquals(5, player.getInventory().getItem(4).getItemMeta().getLore().size());
+
+    // Left in a chest or lost: nobody speaks of a stone in the pack.
+    player.getInventory().clear();
+    for (int i = 0; i < 12; i++) {
+      WhisperService.speakNext(player, record);
+      String said = org.bukkit.ChatColor.stripColor(player.nextMessage());
+      assertFalse(said.matches(".*(set it on bare rock|a way out, child|still in my pack).*"), said);
+    }
 
     BloodAltars.add(BloodAltar.create(record.getCharacterId(), "o", fx.pocket(0, 10, 0), 0f, 1L));
     WhisperService.speakNext(player, record);
