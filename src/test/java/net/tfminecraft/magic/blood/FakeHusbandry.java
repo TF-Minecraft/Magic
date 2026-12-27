@@ -12,6 +12,7 @@ public final class FakeHusbandry {
   public static final Map<UUID, UUID> GUILDS = new HashMap<>();
   public static final java.util.Set<UUID> KEEPERS = new java.util.HashSet<>();
   public static final java.util.Set<UUID> LED_AWAY = new java.util.HashSet<>();
+  public static final Map<UUID, Long> LED_AWAY_SINCE = new HashMap<>();
 
   private FakeHusbandry() {}
 
@@ -24,7 +25,11 @@ public final class FakeHusbandry {
   }
 
   public static boolean isLedAway(UUID animal) {
-    return LED_AWAY.contains(animal);
+    return LED_AWAY.contains(animal) || LED_AWAY_SINCE.containsKey(animal);
+  }
+
+  public static long ledAwaySince(UUID animal) {
+    return LED_AWAY_SINCE.getOrDefault(animal, 0L);
   }
 
   public static List<Owner> listOwners(UUID animal) {
@@ -68,6 +73,7 @@ public final class FakeHusbandry {
     OWNERS.clear();
     GUILDS.clear();
     LED_AWAY.clear();
+    LED_AWAY_SINCE.clear();
     KEEPERS.clear();
   }
 }

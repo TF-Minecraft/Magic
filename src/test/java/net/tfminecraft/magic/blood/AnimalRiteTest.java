@@ -792,4 +792,40 @@ class AnimalRiteTest {
     assertTrue(fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).stream()
         .noneMatch(display -> display.getPersistentDataContainer().has(StolenClues.traceKey())));
   }
+
+  @Test
+  void staleAnimalsAreRefusedAndEarlyLeashingWarnsBeforeWalkingHome() throws Exception {
+    UUID farmer = UUID.randomUUID();
+    Pig freshPig = animal(Pig.class, farmer);
+    FakeHusbandry.LED_AWAY_SINCE.put(freshPig.getUniqueId(), now.get() - AnimalConfig.freshMillis() + 60_000L);
+    assertFalse(AnimalRiteService.stale(freshPig.getUniqueId()));
+    assertTrue(AnimalRiteService.canStealLeashed(mage, freshPig));
+
+    // Past fresh_hours, the animal is stale: refused on leash, bind, greet, and canStealLeashed.
+    Pig stalePig = animal(Pig.class, farmer);
+    FakeHusbandry.LED_AWAY_SINCE.put(stalePig.getUniqueId(), now.get() - AnimalConfig.freshMillis() - 1_000L);
+    assertTrue(AnimalRiteService.stale(stalePig.getUniqueId()));
+    assertFalse(AnimalRiteService.canStealLeashed(mage, stalePig));
+    AnimalRiteService.onLeash(mage, stalePig);
+    assertEquals("blood.animal.bind.stale", mage.nextMessage());
+    assertEquals(AnimalRiteService.Bind.STALE, AnimalRiteService.bind(mage, stalePig));
+
+    // Leashing during cooldown with more than fresh_hours left warns cooldown_too_early; within fresh_hours warns cooldown.
+    record.setLastAnimalAt(now.get());
+    Cow tooEarlyCow = animal(Cow.class, farmer);
+    AnimalRiteService.onLeash(mage, tooEarlyCow);
+    assertEquals("blood.animal.bind.cooldown_too_early", mage.nextMessage());
+
+    now.addAndGet(AnimalConfig.cooldownMillis() - AnimalConfig.freshMillis() + 60_000L);
+    Sheep almostReadySheep = animal(Sheep.class, farmer);
+    AnimalRiteService.onLeash(mage, almostReadySheep);
+    assertEquals("blood.animal.bind.cooldown", mage.nextMessage());
+
+    // Setting fresh_hours: 0 disables freshness, and older Cooking without ledAwaySince degrades gracefully.
+    AnimalConfig.load(org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+        new java.io.StringReader("fresh_hours: 0\nspecies: [PIG]")), fx.logger);
+    assertFalse(AnimalRiteService.stale(stalePig.getUniqueId()));
+    HusbandryOwners.serviceClass = FakeHusbandry.Broken.class.getName();
+    assertEquals(0L, HusbandryOwners.ledAwaySince(stalePig.getUniqueId()));
+  }
 }

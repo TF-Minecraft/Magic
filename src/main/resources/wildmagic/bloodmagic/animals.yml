@@ -7,6 +7,8 @@ animal:
   species_required: 7
   # Rolling window between two animal sacrifices.
   cooldown_hours: 24
+  # How long after being led away from its owners a stolen animal stays fresh for the stone (0 = no limit).
+  fresh_hours: 2
   # How close to the altar the animal must be when the knife binds it. 6 reaches every corner of the chamber.
   bind_range: 6
   # A bound animal breaks free after this many seconds; its mage is warned 10 seconds before.

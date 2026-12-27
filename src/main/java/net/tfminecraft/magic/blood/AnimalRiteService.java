@@ -49,6 +49,7 @@ public final class AnimalRiteService {
         NOT_SPECIES,
         KNOWN,
         COOLDOWN,
+        STALE,
         NOT_STOLEN,
         /** Its owner has already given as many as one owner may. */
         SAME_OWNER,
@@ -169,6 +170,8 @@ public final class AnimalRiteService {
         Bind verdict = Bind.OK;
         if (record.hasSpecies(speciesKey(animal))) {
             verdict = Bind.KNOWN;
+        } else if (stolen && stale(animal.getUniqueId())) {
+            verdict = Bind.STALE;
         } else if (resting(record)) {
             verdict = Bind.COOLDOWN;
         } else if (AnimalConfig.requireStolen() && !stolen) {
@@ -183,6 +186,22 @@ public final class AnimalRiteService {
     static boolean resting(BloodRecord record) {
         return record.getLastAnimalAt() > 0
                 && clock.getAsLong() - record.getLastAnimalAt() < AnimalConfig.cooldownMillis();
+    }
+
+    /** Remaining cooldown in milliseconds, or 0 if ready. */
+    static long cooldownLeft(BloodRecord record) {
+        return record.getLastAnimalAt() <= 0 ? 0L
+                : Math.max(0L, record.getLastAnimalAt() + AnimalConfig.cooldownMillis() - clock.getAsLong());
+    }
+
+    /** Whether a stolen animal has been led away longer than animal.fresh_hours allows. */
+    static boolean stale(UUID animal) {
+        long window = AnimalConfig.freshMillis();
+        if (window <= 0) {
+            return false;
+        }
+        long since = HusbandryOwners.ledAwaySince(animal);
+        return since > 0 && clock.getAsLong() - since > window;
     }
 
     /** How long the stone still drinks, in words: whole hours from an hour and a half, never under five minutes. */
@@ -331,6 +350,7 @@ public final class AnimalRiteService {
         }
         List<HusbandryOwners.Owner> owners = HusbandryOwners.of(animal.getUniqueId());
         return HusbandryOwners.stolen(player, animal.getUniqueId(), owners)
+                && !stale(animal.getUniqueId())
                 && !robbedEnough(record, HusbandryOwners.keys(animal.getUniqueId(), owners));
     }
 
@@ -351,6 +371,11 @@ public final class AnimalRiteService {
         }
         Judged judged = judge(player, record, animal);
         if (!judged.stolen() || judged.verdict() == Bind.OK && hungry(player) == null || !first(player, LEASHED, animal)) {
+            return;
+        }
+        if (judged.verdict() == Bind.COOLDOWN && AnimalConfig.freshMillis() > 0
+                && cooldownLeft(record) > AnimalConfig.freshMillis()) {
+            WhisperService.tell(player, "blood.animal.bind.cooldown_too_early", "wait", wait(record));
             return;
         }
         answer(player, record, judged.verdict(), "blood.animal.wanted");
