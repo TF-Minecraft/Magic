@@ -64,6 +64,23 @@ public final class FakeHusbandry {
     }
   }
 
+  /** Simulates an older Cooking jar that exposes listOwners/guildOf/isKeeper but not ledAwaySince. */
+  public static final class NoLedAwaySince {
+    private NoLedAwaySince() {}
+
+    public static List<Owner> listOwners(UUID animal) {
+      return FakeHusbandry.listOwners(animal);
+    }
+
+    public static UUID guildOf(UUID animal) {
+      return FakeHusbandry.guildOf(animal);
+    }
+
+    public static boolean isKeeper(org.bukkit.entity.Player player, UUID animal) {
+      return FakeHusbandry.isKeeper(player, animal);
+    }
+  }
+
   static void use() {
     HusbandryOwners.serviceClass = FakeHusbandry.class.getName();
   }

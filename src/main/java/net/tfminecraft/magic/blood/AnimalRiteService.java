@@ -373,6 +373,7 @@ public final class AnimalRiteService {
             return;
         }
         if (judged.verdict() == Bind.COOLDOWN && AnimalConfig.freshMillis() > 0
+                && HusbandryOwners.ledAwaySinceSupported()
                 && cooldownLeft(record) > AnimalConfig.freshMillis()) {
             WhisperService.tell(player, "blood.animal.bind.cooldown_too_early", "wait", wait(record));
             return;

@@ -829,7 +829,15 @@ class AnimalRiteTest {
     Cow noFreshLimitCow = animal(Cow.class, farmer);
     AnimalRiteService.onLeash(mage, noFreshLimitCow);
     assertEquals("blood.animal.bind.cooldown", mage.nextMessage());
-    HusbandryOwners.serviceClass = FakeHusbandry.Broken.class.getName();
+
+    // Older Cooking without ledAwaySince does not warn cooldown_too_early even when fresh_hours > 0.
+    AnimalConfig.load(org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+        new java.io.StringReader("fresh_hours: 2\ncooldown_hours: 24\nspecies: [PIG, COW, SHEEP]")), fx.logger);
+    HusbandryOwners.serviceClass = FakeHusbandry.NoLedAwaySince.class.getName();
+    assertFalse(HusbandryOwners.ledAwaySinceSupported());
     assertEquals(0L, HusbandryOwners.ledAwaySince(stalePig.getUniqueId()));
+    Sheep olderCookingSheep = animal(Sheep.class, farmer);
+    AnimalRiteService.onLeash(mage, olderCookingSheep);
+    assertEquals("blood.animal.bind.cooldown", mage.nextMessage());
   }
 }
