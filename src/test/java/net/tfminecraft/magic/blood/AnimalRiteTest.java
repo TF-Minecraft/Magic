@@ -823,8 +823,12 @@ class AnimalRiteTest {
 
     // Setting fresh_hours: 0 disables freshness, and older Cooking without ledAwaySince degrades gracefully.
     AnimalConfig.load(org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
-        new java.io.StringReader("fresh_hours: 0\nspecies: [PIG]")), fx.logger);
+        new java.io.StringReader("fresh_hours: 0\ncooldown_hours: 24\nspecies: [PIG, COW]")), fx.logger);
     assertFalse(AnimalRiteService.stale(stalePig.getUniqueId()));
+    record.setLastAnimalAt(now.get());
+    Cow noFreshLimitCow = animal(Cow.class, farmer);
+    AnimalRiteService.onLeash(mage, noFreshLimitCow);
+    assertEquals("blood.animal.bind.cooldown", mage.nextMessage());
     HusbandryOwners.serviceClass = FakeHusbandry.Broken.class.getName();
     assertEquals(0L, HusbandryOwners.ledAwaySince(stalePig.getUniqueId()));
   }

@@ -188,10 +188,9 @@ public final class AnimalRiteService {
                 && clock.getAsLong() - record.getLastAnimalAt() < AnimalConfig.cooldownMillis();
     }
 
-    /** Remaining cooldown in milliseconds, or 0 if ready. */
+    /** Remaining cooldown in milliseconds (only meaningful while {@link #resting(BloodRecord)}). */
     static long cooldownLeft(BloodRecord record) {
-        return record.getLastAnimalAt() <= 0 ? 0L
-                : Math.max(0L, record.getLastAnimalAt() + AnimalConfig.cooldownMillis() - clock.getAsLong());
+        return record.getLastAnimalAt() + AnimalConfig.cooldownMillis() - clock.getAsLong();
     }
 
     /** Whether a stolen animal has been led away longer than animal.fresh_hours allows. */
