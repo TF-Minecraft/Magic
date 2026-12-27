@@ -148,6 +148,10 @@ class BloodStoreTest {
       assertNull(BloodAltars.ofCharacter(null));
       assertEquals(List.of(altar), BloodAltars.inChunk("cave", 2, 2));
       assertTrue(BloodAltars.inChunk("cave", 0, 0).isEmpty());
+      assertEquals(List.of(altar), BloodAltars.near("cave", 1, 3));
+      assertTrue(BloodAltars.near("cave", 0, 2).isEmpty());
+      assertTrue(BloodAltars.near("cave", 2, 4).isEmpty());
+      assertTrue(BloodAltars.near("hill", 2, 2).isEmpty());
       BloodAltars.init(store);
       assertEquals(1, BloodAltars.all().size());
       assertTrue(BloodAltars.remove(BloodAltars.all().get(0)));

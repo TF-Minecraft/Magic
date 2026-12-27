@@ -63,7 +63,9 @@ class CarryTest {
     record.setPath(BloodPath.TRUE);
     fx.open(-30, 10, -3, 45, 12, 4);
     altarBlock = fx.pocket(0, 10, 0);
-    BloodAltars.add(BloodAltar.create(mageId, mage.getUniqueId().toString(), altarBlock, 0f, 1L));
+    BloodAltar stone = BloodAltar.create(mageId, mage.getUniqueId().toString(), altarBlock, 0f, 1L);
+    stone.setStyle("plain");
+    BloodAltars.add(stone);
     mage.getInventory().setItemInMainHand(BloodItems.create(BloodItemKind.BLOOD_KNIFE, mageId));
     mage.teleport(new Location(fx.world, 20.5, 11, 0.5));
     victim = fx.player("victim");

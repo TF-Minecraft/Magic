@@ -39,8 +39,8 @@ public final class AnimalConfig {
     static void reset() {
         speciesRequired = 7;
         cooldownMillis = 24L * 3_600_000L;
-        bindRange = 4;
-        bindSeconds = 20;
+        bindRange = 6;
+        bindSeconds = 30;
         requireStolen = true;
         maxPerOwner = 2;
         clearDrops = true;
@@ -49,7 +49,7 @@ public final class AnimalConfig {
         traceMillis = 6L * 3_600_000L;
         noteDelayMillis = 30L * 60_000L;
         bleedSeconds = 15;
-        stayRange = 4;
+        stayRange = 6;
         heartbeats = Set.of(0, 1, 2, 3, 5, 7, 10, 13);
         music = "";
         musicCategory = SoundCategory.RECORDS;
@@ -63,8 +63,8 @@ public final class AnimalConfig {
         }
         speciesRequired = Math.max(1, section.getInt("species_required", 7));
         cooldownMillis = (long) (Math.max(0, section.getDouble("cooldown_hours", 24)) * 3_600_000L);
-        bindRange = Math.max(1, section.getDouble("bind_range", 4));
-        bindSeconds = Math.max(1, section.getInt("bind_seconds", 20));
+        bindRange = Math.max(1, section.getDouble("bind_range", 6));
+        bindSeconds = Math.max(1, section.getInt("bind_seconds", 30));
         requireStolen = section.getBoolean("require_stolen", true);
         clearDrops = section.getBoolean("clear_drops", true);
         maxPerOwner = Math.max(0, section.getInt("max_per_owner", 2));
@@ -81,7 +81,7 @@ public final class AnimalConfig {
         traceMillis = (long) (Math.max(0, section.getDouble("trace.hours", 6)) * 3_600_000L);
         noteDelayMillis = (long) (Math.max(0, section.getDouble("note_delay_minutes", 30)) * 60_000L);
         bleedSeconds = Math.max(1, section.getInt("rite.bleed_seconds", 15));
-        stayRange = Math.max(1, section.getDouble("rite.stay_range", 4));
+        stayRange = Math.max(1, section.getDouble("rite.stay_range", 6));
         if (section.isList("rite.heartbeats")) {
             heartbeats = Set.copyOf(section.getIntegerList("rite.heartbeats"));
         }

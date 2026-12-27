@@ -4,7 +4,7 @@
 # How the altar changes the room. Every change is remembered and undone when the altar is purified.
 corruption:
   # Per altar level: reach in blocks and the most blocks it may have changed in total. A laid chamber
-  # (9 by 9, 3 high) has about 280 faces: at level 5 the stone owns nearly all of it. Re-turning a block
+  # (9 by 9, 4 high, 5 in the middle) has about 330: at level 5 the stone owns most of it. Re-turning a block
   # it already changed (a higher level's colour) never counts against max_blocks.
   levels:
     0: { radius: 3, max_blocks: 24 }
@@ -22,6 +22,7 @@ corruption:
   # is redder: veins of redstone, then raw netherrack and cracked bricks, then red bricks, then crimson
   # flesh and wart. A rule works from min_level to max_level (no max_level = every level above), and the
   # later rules also take what earlier ones made, so the whole room keeps deepening as the altar rises.
+  # A rule that takes DEEPSLATE also takes the full blocks the chamber is laid in (settings.yml room.design).
   # Every block placed here counts toward a bloodmagic shrine (artifacts/shrines.yml).
   convert:
     # 0-1: red veins in the stone.

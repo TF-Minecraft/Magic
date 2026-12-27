@@ -134,6 +134,19 @@ class BloodCommandTest {
       assertEquals("blood.admin.tp_unavailable", console.nextMessage());
       run(staff, "blood altar tp Mage");
       assertEquals(11.5, staff.getLocation().getY(), 1.0);
+      Block chest = fx.world.getBlockAt(2, 10, 2);
+      chest.setType(Material.CHEST);
+      run(console, "blood altar rebuild Mage");
+      assertEquals("blood.admin.rebuild_refused", console.nextMessage());
+      chest.setType(Material.AIR);
+      run(console, "blood altar rebuild Mage");
+      assertEquals("blood.admin.altar_rebuilt", console.nextMessage());
+      run(console, "blood altar rebuild Mage nothing");
+      assertEquals("blood.admin.usage", console.nextMessage());
+      run(console, "blood altar purify Mage plain");
+      assertEquals("blood.admin.usage", console.nextMessage());
+      run(console, "blood altar rebuild Mage plain");
+      assertEquals("blood.admin.altar_rebuilt", console.nextMessage());
       run(console, "blood altar purify Mage");
       assertEquals("blood.admin.altar_purified", console.nextMessage());
       assertNull(BloodAltars.at(target));
@@ -149,6 +162,8 @@ class BloodCommandTest {
       }
       run(staff, "blood altar tp " + lost.getId());
       assertEquals("blood.admin.tp_unavailable", staff.nextMessage());
+      run(console, "blood altar rebuild " + lost.getId());
+      assertEquals("blood.admin.rebuild_unavailable", console.nextMessage());
     }
   }
 
@@ -157,10 +172,14 @@ class BloodCommandTest {
     try (BloodFixture fx = new BloodFixture(temp)) {
       fx.server.addPlayer("Mage");
       assertEquals(BloodCommand.SUBCOMMANDS, BloodCommand.complete(new String[] {"blood", ""}));
-      assertEquals(List.of("info", "tp", "refresh", "purify"), BloodCommand.complete(new String[] {"blood", "altar", ""}));
+      assertEquals(List.of("info", "tp", "refresh", "rebuild", "purify"), BloodCommand.complete(new String[] {"blood", "altar", ""}));
       assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "list", ""}));
       assertEquals(List.of("Mage"), BloodCommand.complete(new String[] {"blood", "info", ""}));
       assertTrue(BloodCommand.complete(new String[] {"blood", "stage", "Mage", ""}).contains("hunt"));
+      assertEquals(List.of("plain"), BloodCommand.complete(new String[] {"blood", "altar", "rebuild", "Mage", ""}));
+      assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "altar", "purify", "Mage", ""}));
+      assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "target", "Mage", "set", ""}));
+      assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "altar", "rebuild", "Mage", "plain", ""}));
       assertTrue(BloodCommand.complete(new String[] {"blood", "path", "Mage", ""}).contains("devotee"));
       assertTrue(BloodCommand.complete(new String[] {"blood", "give", "Mage", ""}).contains("blood_knife"));
       BloodAltar altar = BloodAltar.create("x", "o", fx.pocket(0, 10, 0), 0f, 1L);

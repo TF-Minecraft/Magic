@@ -73,6 +73,7 @@ voices:
         unplaced:
           - "You still carry it, child. Take it down where no daylight reaches, and set it on bare rock. It will carve its own chamber."
           - "Leave yourself a way out, child. A passage as tall as you are. The stone does not open what it has closed."
+          - "It dreams of many rooms, child. Crouch with it in your hands, and it will show you what it could carve."
         0:
           - "The stone is thirsty, child. Can you not hear it?"
           - "Do not be afraid of the knife. Be afraid of a life where nothing ever bled for you."
@@ -117,6 +118,7 @@ voices:
       animal:
         unplaced:
           - "It's still in my pack. It wants to be deep, away from the light, away from anyone's land."
+          - "When I crouch with it in my hands, I see rooms. A different one each time I ask. It wants me to pick."
         0:
           - "What am I doing down here? It's only a stone. Only a voice."
           - "I could still throw the knife in the river. Nobody would ever know."

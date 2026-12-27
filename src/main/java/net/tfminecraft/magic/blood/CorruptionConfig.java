@@ -146,6 +146,11 @@ public final class CorruptionConfig {
         return out;
     }
 
+    /** Whether some rule names this block itself, so the ones for the chamber's blocks leave it alone. */
+    static boolean names(Material type) {
+        return RULES.stream().anyMatch(rule -> rule.from().contains(type));
+    }
+
     public static int blocksPerSacrifice() {
         return blocksPerSacrifice;
     }

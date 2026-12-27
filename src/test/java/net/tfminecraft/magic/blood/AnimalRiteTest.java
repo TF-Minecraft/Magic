@@ -138,7 +138,7 @@ class AnimalRiteTest {
 
     Sheep sheep = animal(Sheep.class, keeper);
     assertEquals(AnimalRiteService.Bind.OK, AnimalRiteService.bind(mage, sheep));
-    now.addAndGet(21_000L);
+    now.addAndGet(31_000L);
     AnimalRiteService.wakeLoaded(List.of(sheep));
     assertTrue(sheep.hasAI());
     assertFalse(AnimalRiteService.isBound(sheep.getUniqueId()));
@@ -356,6 +356,7 @@ class AnimalRiteTest {
     assertTrue(record.hasSpecies("cow"));
     assertEquals(now.get(), record.getLastAnimalAt());
     assertEquals("blood.animal.accepted", mage.nextMessage());
+    assertEquals("blood.animal.thirst", mage.nextMessage());
     assertTrue(cow.getPersistentDataContainer().has(AnimalRiteService.drainedKey()));
     EntityDeathEvent event = death(cow, null);
     AnimalRiteService.onDeath(event);
@@ -460,7 +461,7 @@ class AnimalRiteTest {
     AnimalRiteService.bind(mage, cow);
     AnimalRiteService.tick();
     assertTrue(AnimalRiteService.isBound(cow.getUniqueId()));
-    now.addAndGet(21_000L);
+    now.addAndGet(31_000L);
     AnimalRiteService.tick();
     assertFalse(AnimalRiteService.isBound(cow.getUniqueId()));
     assertTrue(cow.hasAI());
@@ -470,7 +471,7 @@ class AnimalRiteTest {
     Cow second = animal(Cow.class, keeper);
     AnimalRiteService.bind(mage, second);
     mage.disconnect();
-    now.addAndGet(21_000L);
+    now.addAndGet(31_000L);
     AnimalRiteService.tick();
     assertTrue(second.hasAI());
 
@@ -481,7 +482,7 @@ class AnimalRiteTest {
     third.remove();
     AnimalRiteService.tick();
     assertTrue(AnimalRiteService.isBound(third.getUniqueId()));
-    now.addAndGet(21_000L);
+    now.addAndGet(31_000L);
     AnimalRiteService.tick();
     assertFalse(AnimalRiteService.isBound(third.getUniqueId()));
 
@@ -687,6 +688,17 @@ class AnimalRiteTest {
     cut(animal);
     bleedOut();
     assertEquals("blood.animal.accepted", mage.nextMessage());
+    if (AnimalConfig.cooldownMillis() > 0) {
+      assertEquals("blood.animal.thirst", mage.nextMessage());
+    }
+  }
+
+  @Test
+  void aStoneThatNeverRestsSaysNothingOfWaiting() throws Exception {
+    Files.writeString(temp.resolve("quick.yml"), "enabled: true\nanimal:\n  cooldown_hours: 0\n  species: [COW]\n");
+    assertTrue(BloodConfig.load(temp.resolve("quick.yml").toFile(), fx.logger));
+    sacrifice(animal(Cow.class, UUID.randomUUID()));
+    assertNull(mage.nextMessage());
   }
 
   @Test
@@ -701,6 +713,7 @@ class AnimalRiteTest {
     AnimalRiteService.onLeash(mage, third);
     assertEquals("blood.animal.bind.same_owner", mage.nextMessage());
     AnimalRiteService.onLeash(mage, animal(Cow.class, farmer));
+    assertEquals("blood.animal.bind.known", mage.nextMessage());
     AnimalRiteService.onLeash(mage, animal(Sheep.class, mage.getUniqueId()));
     AnimalRiteService.onLeash(fx.player("bystander"), third);
     assertNull(mage.nextMessage());
@@ -710,7 +723,7 @@ class AnimalRiteTest {
     Sheep shared = animal(Sheep.class, farmer);
     FakeHusbandry.GUILDS.put(shared.getUniqueId(), guild);
     AnimalRiteService.onLeash(mage, shared);
-    assertNull(mage.nextMessage());
+    assertEquals("blood.animal.wanted", mage.nextMessage());
     sacrifice(shared);
     assertEquals(1, record.getRobbed("guild:" + guild));
     assertEquals(2, record.getRobbed(farmer.toString()));
