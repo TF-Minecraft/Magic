@@ -71,6 +71,21 @@ public final class HusbandryOwners {
         return Boolean.TRUE.equals(ask("isLedAway", animal));
     }
 
+    /** Epoch millis when Cooking first marked the animal led away, or 0 if not led away / unsupported. */
+    static long ledAwaySince(UUID animal) {
+        return ask("ledAwaySince", animal) instanceof Long since ? since : 0L;
+    }
+
+    /** Whether the installed Cooking exposes {@code ledAwaySince(UUID)}. */
+    static boolean ledAwaySinceSupported() {
+        try {
+            Class.forName(serviceClass).getMethod("ledAwaySince", UUID.class);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            return false;
+        }
+    }
+
     /** What Cooking answers, or null from a version that does not know the question. */
     private static Object ask(String question, UUID animal) {
         return ask(question, new Class<?>[] {UUID.class}, animal);

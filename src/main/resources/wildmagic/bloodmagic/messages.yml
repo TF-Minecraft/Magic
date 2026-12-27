@@ -124,6 +124,10 @@ blood:
 
       cooldown: "{god}Not yet, child. The stone is still drinking the last one. It will thirst again in {wait}"
 
+      cooldown_too_early: "{god}Not yet, child. The stone will not thirst for {wait} — a beast taken now would grow cold before it wakes"
+
+      stale: "{god}Too long in the dark, child. Its blood has gone cold — bring me one freshly taken"
+
       same_owner: "{god}Not that pen again, child. They have given enough"
 
       not_stolen: "{god}Not that one. A gift that costs nothing is no gift. Take what others keep"

@@ -14,6 +14,7 @@ public final class AnimalConfig {
 
     private static int speciesRequired;
     private static long cooldownMillis;
+    private static long freshMillis;
     private static double bindRange;
     private static int bindSeconds;
     private static boolean requireStolen;
@@ -39,6 +40,7 @@ public final class AnimalConfig {
     static void reset() {
         speciesRequired = 7;
         cooldownMillis = 24L * 3_600_000L;
+        freshMillis = 2L * 3_600_000L;
         bindRange = 6;
         bindSeconds = 30;
         requireStolen = true;
@@ -63,6 +65,7 @@ public final class AnimalConfig {
         }
         speciesRequired = Math.max(1, section.getInt("species_required", 7));
         cooldownMillis = (long) (Math.max(0, section.getDouble("cooldown_hours", 24)) * 3_600_000L);
+        freshMillis = (long) (Math.max(0, section.getDouble("fresh_hours", 2)) * 3_600_000L);
         bindRange = Math.max(1, section.getDouble("bind_range", 6));
         bindSeconds = Math.max(1, section.getInt("bind_seconds", 30));
         requireStolen = section.getBoolean("require_stolen", true);
@@ -134,6 +137,11 @@ public final class AnimalConfig {
 
     public static long cooldownMillis() {
         return cooldownMillis;
+    }
+
+    /** How long after being led away a stolen animal stays fresh for the stone; 0 for no limit. */
+    public static long freshMillis() {
+        return freshMillis;
     }
 
     public static double bindRange() {

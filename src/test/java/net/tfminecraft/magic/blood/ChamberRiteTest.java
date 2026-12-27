@@ -220,7 +220,7 @@ class ChamberRiteTest {
     silent();
     record.setLastAnimalAt(now.get() - 1000);
     AnimalRiteService.onLeash(mage, animal(Pig.class, keeper, 30.5, 0.5));
-    assertEquals("blood.animal.bind.cooldown", mage.nextMessage());
+    assertEquals("blood.animal.bind.cooldown_too_early", mage.nextMessage());
     record.setLastAnimalAt(0);
     BloodAltars.remove(altar);
     AnimalRiteService.onLeash(mage, animal(Pig.class, keeper, 30.5, 0.5));
