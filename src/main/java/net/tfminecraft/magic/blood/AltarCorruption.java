@@ -161,9 +161,10 @@ public final class AltarCorruption {
         };
     }
 
-    /** A rule that turns deepslate turns the full blocks the chamber is laid in too, whatever the config makes them. */
+    /** A rule that turns deepslate turns the full blocks the chamber is laid in too, unless a rule of their own does. */
     private static boolean takes(CorruptionConfig.Rule rule, Material type) {
-        return rule.from().contains(type) || rule.from().contains(Material.DEEPSLATE) && RoomTemplate.lays(type);
+        return rule.from().contains(type) || rule.from().contains(Material.DEEPSLATE) && RoomTemplate.lays(type)
+                && !CorruptionConfig.names(type);
     }
 
     private static boolean turned(Set<Long> turned, Block block) {

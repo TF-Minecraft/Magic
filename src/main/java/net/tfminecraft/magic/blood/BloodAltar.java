@@ -29,6 +29,10 @@ public final class BloodAltar {
     private long lastSpreadAt;
     /** The side its chamber's way in is on; null on altars from before chambers had a gate. */
     private String gate;
+    /** The look of its chamber (placement.room.styles); null on altars from before there was a choice. */
+    private String style;
+    /** When its keeper last gave the chamber another look; 0 for never. */
+    private long styledAt;
     /** Blocks the altar changed, oldest first, so purification can put them back. */
     private List<CorruptedBlock> corrupted = new ArrayList<>();
     /** Furniture ids of the pedestals the altar set out around itself. */
@@ -99,6 +103,11 @@ public final class BloodAltar {
         return yaw;
     }
 
+    /** Turns the altar square to its chamber, its front to this side. */
+    void face(BlockFace side) {
+        yaw = (AltarRoom.SIDES.indexOf(side) - 2) * 90f;
+    }
+
     public int getLevel() {
         return level;
     }
@@ -146,6 +155,22 @@ public final class BloodAltar {
 
     public void setGate(BlockFace gate) {
         this.gate = gate != null ? gate.name() : null;
+    }
+
+    String getStyle() {
+        return style;
+    }
+
+    void setStyle(String style) {
+        this.style = style;
+    }
+
+    long getStyledAt() {
+        return styledAt;
+    }
+
+    void setStyledAt(long styledAt) {
+        this.styledAt = styledAt;
     }
 
     public List<CorruptedBlock> getCorrupted() {

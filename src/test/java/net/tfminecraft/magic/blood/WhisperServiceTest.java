@@ -471,16 +471,16 @@ class WhisperServiceTest {
     for (int i = 0; i < 12; i++) {
       WhisperService.speakNext(player, record);
       String said = org.bukkit.ChatColor.stripColor(player.nextMessage());
-      assertTrue(said.matches(".*(set it on bare rock|a way out, child|still in my pack).*"), said);
+      assertTrue(said.matches(".*(set it on bare rock|a way out, child|still in my pack|dreams of many rooms|I see rooms).*"), said);
     }
-    assertEquals(5, player.getInventory().getItem(4).getItemMeta().getLore().size());
+    assertEquals(6, player.getInventory().getItem(4).getItemMeta().getLore().size());
 
     // Left in a chest or lost: nobody speaks of a stone in the pack.
     player.getInventory().clear();
     for (int i = 0; i < 12; i++) {
       WhisperService.speakNext(player, record);
       String said = org.bukkit.ChatColor.stripColor(player.nextMessage());
-      assertFalse(said.matches(".*(set it on bare rock|a way out, child|still in my pack).*"), said);
+      assertFalse(said.matches(".*(set it on bare rock|a way out, child|still in my pack|dreams of many rooms|I see rooms).*"), said);
     }
 
     BloodAltars.add(BloodAltar.create(record.getCharacterId(), "o", fx.pocket(0, 10, 0), 0f, 1L));

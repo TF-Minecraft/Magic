@@ -307,7 +307,8 @@ public final class BloodCommand {
     }
 
     private static void altar(CommandSender sender, String[] args) {
-        if (args.length != 4 || !ALTAR_ACTIONS.contains(args[2].toLowerCase(Locale.ROOT))) {
+        boolean styled = args.length == 5 && args[2].equalsIgnoreCase("rebuild") && RoomTemplate.find(args[4]) != null;
+        if (args.length != 4 && !styled || !ALTAR_ACTIONS.contains(args[2].toLowerCase(Locale.ROOT))) {
             sender.sendMessage(Messages.get("blood.admin.usage"));
             return;
         }
@@ -326,7 +327,7 @@ public final class BloodCommand {
                     "character", altar.getOwnerCharacter(), "where", altar.blockKey(),
                     "level", String.valueOf(altar.getLevel())));
             case "tp" -> teleport(sender, altar);
-            case "rebuild" -> rebuild(sender, altar);
+            case "rebuild" -> rebuild(sender, altar, styled ? args[4] : altar.getStyle());
             case "refresh" -> {
                 AltarService.refresh(altar);
                 sender.sendMessage(Messages.get("blood.admin.altar_refreshed", "level", String.valueOf(altar.getLevel())));
@@ -338,8 +339,8 @@ public final class BloodCommand {
         }
     }
 
-    private static void rebuild(CommandSender sender, BloodAltar altar) {
-        AltarRoom.Plan room = AltarService.rebuild(altar);
+    private static void rebuild(CommandSender sender, BloodAltar altar, String style) {
+        AltarRoom.Plan room = AltarService.rebuild(altar, RoomTemplate.style(style));
         if (room == null) {
             sender.sendMessage(Messages.get("blood.admin.rebuild_unavailable"));
         } else if (room.verdict() == AltarRoom.Verdict.OK) {
@@ -392,7 +393,7 @@ public final class BloodCommand {
                 default -> List.of();
             };
         }
-        return List.of();
+        return args.length == 5 && sub.equals("altar") && args[2].equalsIgnoreCase("rebuild") ? RoomTemplate.keys() : List.of();
     }
 
     private static List<String> onlineNames() {

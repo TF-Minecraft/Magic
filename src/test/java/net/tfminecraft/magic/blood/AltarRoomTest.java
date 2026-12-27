@@ -76,7 +76,7 @@ class AltarRoomTest {
     assertEquals(BlockFace.SOUTH, plan.gate());
     plan.apply();
     // The floor: tiles, a ring around the altar, a slab of it under the altar and a sill for each pedestal.
-    for (Block ring : List.of(fx.world.getBlockAt(3, 9, 0), fx.world.getBlockAt(-3, 9, 2), fx.world.getBlockAt(1, 9, -1),
+    for (Block ring : List.of(fx.world.getBlockAt(3, 9, 0), fx.world.getBlockAt(3, 9, 3), fx.world.getBlockAt(-3, 9, 2), fx.world.getBlockAt(1, 9, -1),
         fx.world.getBlockAt(2, 9, 5), fx.world.getBlockAt(5, 9, 4), fx.world.getBlockAt(-2, 9, -5))) {
       assertEquals(Material.POLISHED_BLACKSTONE, ring.getType(), ring.toString());
     }
@@ -86,7 +86,7 @@ class AltarRoomTest {
     // Eight bays for pedestals and seven for candles in turn along the closed walls, all with laid backs.
     assertEquals(String.join("\n",
         "    #   #    ",
-        " ==X.X=X.X== ",
+        " X=X.X=X.X=X ",
         "#...........#",
         " X.........X ",
         " =.........= ",
@@ -96,13 +96,13 @@ class AltarRoomTest {
         " =.........= ",
         " X.........X ",
         "#...........#",
-        " ==X.....X== ",
+        " X=X.....X=X ",
         "    .....    ",
         "    .....    ",
         "    .....    ", ""), drawn(10));
     assertEquals(String.join("\n",
         "  # # # # #  ",
-        " #cI.IcI.Ic# ",
+        " IcI.IcI.IcI ",
         "#...........#",
         " I.........I ",
         "#c.........c#",
@@ -112,7 +112,7 @@ class AltarRoomTest {
         "#c.........c#",
         " I.........I ",
         "#...........#",
-        " ##I.....I## ",
+        " I#I.....I#I ",
         "    .....    ",
         "    .....    ",
         "    .....    ", ""), drawn(11));
@@ -128,7 +128,7 @@ class AltarRoomTest {
         " t.........t ",
         " t.........t ",
         " t.........t ",
-        " ttXv...vXtt ",
+        " tttv...vttt ",
         "    .....    ",
         "    .....    ",
         "    .....    ", ""), drawn(13));
@@ -136,13 +136,13 @@ class AltarRoomTest {
         "             ",
         "             ",
         "  #########  ",
-        "  ##vvvvv##  ",
+        "  #vvvvvvv#  ",
         "  #v.....v#  ",
         "  #v.....v#  ",
         "  #v.....v#  ",
         "  #v.....v#  ",
         "  #v.....v#  ",
-        "  ##vvvvv##  ",
+        "  #vvvvvvv#  ",
         "  #########  ",
         "    ttttt    ",
         "             ",
@@ -160,8 +160,23 @@ class AltarRoomTest {
       assertEquals(stair.getValue(),
           ((org.bukkit.block.data.type.Stairs) stair.getKey().getBlockData()).getFacing(), stair.getKey().toString());
     }
+    for (int side : List.of(-1, 1)) {
+      // The gate is south: the ceiling's stairs turn its corners.
+      assertEquals(org.bukkit.block.data.type.Stairs.Shape.valueOf(side > 0 ? "INNER_LEFT" : "INNER_RIGHT"),
+          ((org.bukkit.block.data.type.Stairs) fx.world.getBlockAt(3 * side, 14, 3).getBlockData()).getShape());
+      assertEquals(org.bukkit.block.data.type.Stairs.Shape.valueOf(side > 0 ? "INNER_RIGHT" : "INNER_LEFT"),
+          ((org.bukkit.block.data.type.Stairs) fx.world.getBlockAt(3 * side, 14, -3).getBlockData()).getShape());
+    }
+    // Worn blocks lie alike on both sides of the way in.
+    for (int x = 1; x <= 5; x++) {
+      for (int z = -5; z <= 5; z++) {
+        for (int y = 9; y <= 15; y++) {
+          assertEquals(at(x, y, z), at(-x, y, z), x + " " + y + " " + z);
+        }
+      }
+    }
     var candle = (org.bukkit.block.data.type.Candle) fx.world.getBlockAt(5, 11, 2).getBlockData();
-    assertEquals(3, candle.getCandles());
+    assertEquals(1, candle.getCandles());
     assertFalse(candle.isLit());
     assertEquals(14, ((org.bukkit.block.data.Levelled) fx.world.getBlockAt(0, 11, 0).getBlockData()).getLevel());
   }
@@ -328,6 +343,17 @@ class AltarRoomTest {
     record.addSpecies("pig");
     AltarService.refresh(altar);
     assertEquals(2, lit());
+    var niches = ChamberShape.niches(new ChamberShape.Frame(target, BlockFace.EAST));
+    assertEquals(fx.world.getBlockAt(-5, 11, 0), niches.get(0), "the first across from the gate");
+    // Three unlit ones, as laid before, become one.
+    var three = (org.bukkit.block.data.type.Candle) niches.get(6).getBlockData();
+    three.setCandles(3);
+    niches.get(6).setBlockData(three);
+    AltarService.refresh(altar);
+    assertEquals(4, ((org.bukkit.block.data.type.Candle) niches.get(0).getBlockData()).getCandles());
+    assertEquals(1, ((org.bukkit.block.data.type.Candle) niches.get(6).getBlockData()).getCandles());
+    assertEquals(-90f, altar.getYaw(), "square to its gate");
+    assertEquals("plain", altar.getStyle());
     assertEquals(7, ChamberShape.niches(new ChamberShape.Frame(target, BlockFace.EAST)).stream()
         .filter(block -> block.getType() == Material.RED_CANDLE).count());
     assertEquals(0, AltarService.candles(null));
@@ -375,17 +401,17 @@ class AltarRoomTest {
 
     Block chest = fx.world.getBlockAt(2, 10, 3);
     chest.setType(Material.CHEST);
-    AltarRoom.Plan refused = AltarService.rebuild(altar);
+    AltarRoom.Plan refused = AltarService.rebuild(altar, RoomTemplate.style(null));
     assertEquals(AltarRoom.Verdict.FIXTURE, refused.verdict());
     assertEquals(chest, refused.cause());
     assertEquals(Material.REDSTONE_ORE, turned.getType());
     chest.setType(Material.AIR);
     Block barrier = fx.world.getBlockAt(4, 10, 0);
     barrier.setType(Material.BARRIER);
-    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict(), "not one of its pedestals");
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar, RoomTemplate.style(null)).verdict(), "not one of its pedestals");
     barrier.setType(Material.AIR);
 
-    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar, RoomTemplate.style(null)).verdict());
     assertEquals(BlockFace.EAST, altar.getGate());
     assertEquals(Material.BARRIER, target.getType());
     assertEquals(1, lit());
@@ -396,14 +422,14 @@ class AltarRoomTest {
     altar.getCorrupted().add(new BloodAltar.CorruptedBlock(1, 9, 1, "minecraft:polished_blackstone", "REDSTONE_ORE"));
     turned.setType(Material.REDSTONE_ORE);
     AltarCorruption.random = new java.util.Random(4);
-    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar, RoomTemplate.style(null)).verdict());
     AltarCorruption.random = new java.util.Random();
     assertEquals(2, altar.getCorrupted().size());
 
     BloodAltar lost = BloodAltar.create("x", "o", new org.mockbukkit.mockbukkit.world.WorldMock().getBlockAt(0, 10, 0), 0f, 1L);
-    assertNull(AltarService.rebuild(lost));
+    assertNull(AltarService.rebuild(lost, RoomTemplate.style(null)));
     config("placement:\n  room:\n    enabled: false\n");
-    assertNull(AltarService.rebuild(altar), "with chambers switched off nothing is touched");
+    assertNull(AltarService.rebuild(altar, RoomTemplate.style(null)), "with chambers switched off nothing is touched");
     assertEquals(BlockFace.EAST, altar.getGate());
     assertEquals(2, altar.getCorrupted().size());
     assertNotNull(player);
@@ -496,10 +522,10 @@ class AltarRoomTest {
     PlayerMock player = fx.player("mage");
     Block target = fx.pocket(0, 10, 0);
     var id = player.getUniqueId();
-    AltarOutline.show(player, target, null);
+    AltarOutline.show(player, target, null, null);
     assertEquals(12, AltarOutline.parts(id));
     fx.server.getScheduler().performTicks(100);
-    AltarOutline.show(player, target, target.getRelative(3, 0, 0));
+    AltarOutline.show(player, target, target.getRelative(3, 0, 0), null);
     assertEquals(13, AltarOutline.parts(id));
     fx.server.getScheduler().performTicks(100);
     assertEquals(13, AltarOutline.parts(id), "the first outline's end leaves the second alone");
@@ -507,7 +533,7 @@ class AltarRoomTest {
     assertEquals(0, AltarOutline.parts(id));
     assertTrue(fx.world.getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).stream()
         .noneMatch(display -> display.isValid()));
-    AltarOutline.show(player, target, null);
+    AltarOutline.show(player, target, null, null);
     AltarOutline.clear();
     assertEquals(0, AltarOutline.parts(id));
   }

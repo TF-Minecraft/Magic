@@ -79,6 +79,12 @@ class CorruptionAndCluesTest {
     }
     block.setType(Material.DEEPSLATE_BRICK_STAIRS);
     assertFalse(AltarCorruption.fits(deep, block));
+    // A block with a rule of its own turns by that one alone.
+    config("placement:\n  room:\n    design:\n      walls: [STONE_BRICKS]\ncorruption:\n  convert:\n"
+        + "    - { min_level: 0, from: [STONE_BRICKS], to: [REDSTONE_ORE] }\n");
+    block.setType(Material.STONE_BRICKS);
+    assertFalse(AltarCorruption.fits(deep, block));
+    assertTrue(AltarCorruption.fits(CorruptionConfig.rules(0).get(0), block));
   }
 
   @Test

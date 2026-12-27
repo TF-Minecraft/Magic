@@ -28,6 +28,21 @@ public final class BloodItems {
         return new NamespacedKey(Magic.plugin, "blood_owner");
     }
 
+    private static NamespacedKey styleKey() {
+        return new NamespacedKey(Magic.plugin, "blood_room");
+    }
+
+    /** The look an altar stone's chamber will take, or null while its mage has not chosen. */
+    static String style(ItemStack stone) {
+        return read(stone, styleKey());
+    }
+
+    static void setStyle(ItemStack stone, String style) {
+        ItemMeta meta = stone.getItemMeta();
+        meta.getPersistentDataContainer().set(styleKey(), PersistentDataType.STRING, style);
+        stone.setItemMeta(meta);
+    }
+
     /** A new item of this kind bound to the character. */
     @SuppressWarnings("deprecation")
     public static ItemStack create(BloodItemKind kind, String characterId) {

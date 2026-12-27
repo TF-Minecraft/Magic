@@ -61,6 +61,10 @@ public final class BloodListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() == Action.RIGHT_CLICK_AIR) {
+            turnStone(event, null);
+            return;
+        }
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
@@ -80,8 +84,8 @@ public final class BloodListener implements Listener {
             Player player = event.getPlayer();
             ItemStack held = player.getInventory().getItemInMainHand();
             String character = AltarService.currentCharacter(player);
-            if (character != null && character.equalsIgnoreCase(altar.getOwnerCharacter())
-                    && BloodItems.is(held, BloodItemKind.BLOOD_KNIFE) && character.equalsIgnoreCase(BloodItems.owner(held))
+            boolean keeper = character != null && character.equalsIgnoreCase(altar.getOwnerCharacter());
+            if (keeper && BloodItems.is(held, BloodItemKind.BLOOD_KNIFE) && character.equalsIgnoreCase(BloodItems.owner(held))
                     && BloodChoice.canAnswer(player)) {
                 QuestionService.start(player);
                 return;
@@ -97,17 +101,34 @@ public final class BloodListener implements Listener {
                 WhisperService.tell(player, "blood.artefact.charge." + start.name().toLowerCase(Locale.ROOT));
                 return;
             }
-            AltarService.touch(player, altar);
+            if (!keeper || !held.getType().isAir() || !AltarStyles.touched(player, altar)) {
+                AltarService.touch(player, altar);
+            }
             return;
         }
         ItemStack hand = event.getItem();
         if (!BloodItems.is(hand, BloodItemKind.ALTAR)) {
             return;
         }
+        Block target = AltarPlacement.replaceable(clicked) ? clicked : clicked.getRelative(event.getBlockFace());
+        if (turnStone(event, target)) {
+            return;
+        }
         event.setCancelled(true);
         event.setUseItemInHand(Event.Result.DENY);
-        Block target = AltarPlacement.replaceable(clicked) ? clicked : clicked.getRelative(event.getBlockFace());
         event.getPlayer().sendMessage(Messages.get(AltarService.place(event.getPlayer(), hand, target)));
+    }
+
+    /** Crouching with the stone in hand has it show the looks its chamber can take instead of laying it down. */
+    private static boolean turnStone(PlayerInteractEvent event, Block target) {
+        if (event.getHand() != EquipmentSlot.HAND || !event.getPlayer().isSneaking() || !AltarStyles.offered()
+                || !BloodItems.is(event.getItem(), BloodItemKind.ALTAR)) {
+            return false;
+        }
+        event.setCancelled(true);
+        event.setUseItemInHand(Event.Result.DENY);
+        AltarStyles.turn(event.getPlayer(), event.getItem(), target);
+        return true;
     }
 
     /**
@@ -267,7 +288,8 @@ public final class BloodListener implements Listener {
 
     /** The altar's chamber is the stone's: nobody but staff places, breaks or hangs anything in it. */
     static boolean locked(Player player, Block block) {
-        if (AltarRoom.lockedBy(block) == null || (player != null && player.hasPermission(BYPASS))) {
+        BloodAltar altar = AltarRoom.lockedBy(block);
+        if (altar == null || altar == AltarService.asking() || (player != null && player.hasPermission(BYPASS))) {
             return false;
         }
         if (player != null) {

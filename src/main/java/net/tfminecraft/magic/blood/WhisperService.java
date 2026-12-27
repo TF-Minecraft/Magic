@@ -243,6 +243,7 @@ public final class WhisperService {
             BloodRecord record = BloodRecords.get(character);
             if (record != null && record.getStage() != BloodStage.NONE) {
                 voiceIfDue(player, record);
+                BloodGifts.tick(player, record);
             }
             OccultistHints.tick(player, character, record);
         }

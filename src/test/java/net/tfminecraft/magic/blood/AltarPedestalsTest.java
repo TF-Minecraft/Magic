@@ -426,7 +426,7 @@ class AltarPedestalsTest {
     // The last has been gone for long.
     altar.getPedestals().addAll(List.of(id(filled), id(bare), id(other), UUID.randomUUID().toString()));
 
-    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar, RoomTemplate.style(null)).verdict());
     assertEquals(BlockFace.EAST, altar.getGate());
     assertEquals(8, altar.getPedestals().size());
     assertEquals(8, placed.size(), "the old ones are gone");
@@ -448,21 +448,21 @@ class AltarPedestalsTest {
       block.setType(Material.BARRIER);
       furniture.addBarrierBlock(block);
     }
-    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar, RoomTemplate.style(null)).verdict());
     assertEquals(before, altar.getPedestals());
     assertEquals(2, held.size());
     assertEquals(Material.BARRIER, fx.world.getBlockAt(4, 10, 5).getType());
     // A barrier that is not theirs is never touched, nor something else put where one of theirs was.
     Block above = fx.world.getBlockAt(4, 11, 5);
     above.setType(Material.BARRIER);
-    AltarRoom.Plan refused = AltarService.rebuild(altar);
+    AltarRoom.Plan refused = AltarService.rebuild(altar, RoomTemplate.style(null));
     assertEquals(AltarRoom.Verdict.FIXTURE, refused.verdict());
     assertEquals(above, refused.cause());
     above.setType(Material.AIR);
     Furniture astray = stands(1, 10, 1, null);
     altar.getPedestals().add(id(astray));
     fx.world.getBlockAt(1, 10, 1).setType(Material.CHEST);
-    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar).verdict());
+    assertEquals(AltarRoom.Verdict.FIXTURE, AltarService.rebuild(altar, RoomTemplate.style(null)).verdict());
     assertEquals(Material.CHEST, fx.world.getBlockAt(1, 10, 1).getType());
   }
 
@@ -503,7 +503,7 @@ class AltarPedestalsTest {
     // Somebody's own, or one of its own under a new id: nobody can tell.
     Furniture stranger = stands(-4, 10, 0, new ItemStack(Material.DIAMOND));
     assertEquals(List.of(known), AltarPedestals.standing(altar));
-    AltarRoom.Plan refused = AltarService.rebuild(altar);
+    AltarRoom.Plan refused = AltarService.rebuild(altar, RoomTemplate.style(null));
     assertEquals(AltarRoom.Verdict.FIXTURE, refused.verdict());
     assertEquals(fx.world.getBlockAt(-4, 10, 0), refused.cause());
     assertEquals(2, altar.getPedestals().size());
@@ -513,21 +513,21 @@ class AltarPedestalsTest {
     Block shared = fx.world.getBlockAt(4, 10, 0);
     Furniture lamp = new Furniture("lamp", shared.getLocation(), UUID.randomUUID(), shared.getLocation(), BlockFace.UP);
     placed.put(lamp.getEntityId(), lamp);
-    assertEquals(shared, AltarService.rebuild(altar).cause());
+    assertEquals(shared, AltarService.rebuild(altar, RoomTemplate.style(null)).cause());
     lamp.setOriginBlock(shared.getRelative(0, -1, 1).getLocation(), BlockFace.UP);
     lamp.addBarrierBlock(shared);
-    assertEquals(shared, AltarService.rebuild(altar).cause());
+    assertEquals(shared, AltarService.rebuild(altar, RoomTemplate.style(null)).cause());
     // Also when something that could make way has taken the barrier's place.
     shared.setType(Material.STONE);
-    assertEquals(shared, AltarService.rebuild(altar).cause());
+    assertEquals(shared, AltarService.rebuild(altar, RoomTemplate.style(null)).cause());
     assertEquals(Material.STONE, shared.getType());
     placed.remove(lamp.getEntityId());
-    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar).verdict());
+    assertEquals(AltarRoom.Verdict.OK, AltarService.rebuild(altar, RoomTemplate.style(null)).verdict());
     assertEquals(8, altar.getPedestals().size());
 
     when(plugin.getFurnitureManager()).thenReturn(null);
     assertNull(AltarPedestals.standing(altar));
-    assertNull(AltarService.rebuild(altar));
+    assertNull(AltarService.rebuild(altar, RoomTemplate.style(null)));
     altar.getPedestals().clear();
     assertTrue(AltarPedestals.standing(altar).isEmpty());
   }
@@ -538,7 +538,7 @@ class AltarPedestalsTest {
     BloodAltars.add(altar);
     fx.world.unloadChunk(-1, 0);
     assertFalse(AltarRoom.loaded(altar.block()));
-    assertNull(AltarService.rebuild(altar));
+    assertNull(AltarService.rebuild(altar, RoomTemplate.style(null)));
     fx.world.loadChunk(-1, 0);
     assertTrue(AltarRoom.loaded(altar.block()));
   }

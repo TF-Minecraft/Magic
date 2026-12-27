@@ -21,6 +21,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.magic.Magic;
 import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.blood.RoomTemplate.Style;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.CharacterSession;
 import net.tfminecraft.tlibs.character.CharacterStatus;
@@ -39,6 +40,8 @@ public final class AltarService {
 
     private static final Map<UUID, Refusal> LAST_REFUSAL = new HashMap<>();
     static LongSupplier refusalClock = System::currentTimeMillis;
+    /** The altar whose own chamber claims are being asked about: its lock has no say in that. */
+    private static BloodAltar asking;
 
     private AltarService() {}
 
@@ -79,10 +82,12 @@ public final class AltarService {
     /** Forgets a player who left. */
     static void forget(UUID player) {
         LAST_REFUSAL.remove(player);
+        AltarStyles.forget(player);
         AltarOutline.hide(player);
     }
 
-    private static String attempt(Player player, ItemStack hand, Block target) {
+    /** Why the stone in this hand is no use to the player, or null when it waits to be laid down. */
+    static String denied(Player player, ItemStack hand) {
         if (!BloodConfig.isEnabled()) {
             return "blood.altar.inert";
         }
@@ -97,6 +102,14 @@ public final class AltarService {
         if (BloodAltars.ofCharacter(character) != null) {
             return "blood.altar.already";
         }
+        return null;
+    }
+
+    private static String attempt(Player player, ItemStack hand, Block target) {
+        String denied = denied(player, hand);
+        if (denied != null) {
+            return denied;
+        }
         AltarPlacement.Result result = AltarPlacement.check(target);
         if (result != AltarPlacement.Result.OK) {
             return REFUSED + result.name().toLowerCase(Locale.ROOT);
@@ -109,27 +122,25 @@ public final class AltarService {
             return "blood.altar.place.region";
         }
         // The altar's chamber is built around it, with places for the pedestals in its walls.
+        Style style = RoomTemplate.style(BloodItems.style(hand));
         float yaw = player.getLocation().getYaw() + 180f;
-        AltarRoom.Plan room = AltarRoom.plan(target, side(yaw));
+        AltarRoom.Plan room = AltarRoom.plan(target, side(yaw), style);
         if (room.verdict() != AltarRoom.Verdict.OK) {
-            AltarOutline.show(player, target, room.cause());
+            AltarOutline.show(player, target, room.cause(), null);
             return room.verdict() == AltarRoom.Verdict.REGION ? "blood.altar.place.region"
                     : REFUSED + "room_" + room.verdict().name().toLowerCase(Locale.ROOT);
         }
         // The chamber reaches past the altar's block: claims and installations at its corners get their say too.
-        for (Block corner : AltarRoom.corners(target, room.gate())) {
-            BlockPlaceEvent edge = new BlockPlaceEvent(corner, corner.getState(), corner.getRelative(BlockFace.DOWN),
-                    new ItemStack(Material.STONE), player, true, EquipmentSlot.HAND);
-            Bukkit.getPluginManager().callEvent(edge);
-            if (edge.isCancelled() || !edge.canBuild()) {
-                return "blood.altar.place.region";
-            }
+        if (claimed(player, target, room.gate(), null)) {
+            return "blood.altar.place.region";
         }
         room.apply();
         room.settle(target, player);
+        String character = currentCharacter(player);
+        BloodRecord record = BloodRecords.get(character);
         BloodAltar altar = BloodAltar.create(character, player.getUniqueId().toString(), target, yaw,
                 System.currentTimeMillis());
-        altar.setGate(room.gate());
+        shaped(altar, room, style);
         altar.setLevel(BloodProgress.level(record));
         AltarDisplays.ensure(altar);
         AltarPedestals.place(altar, target);
@@ -142,6 +153,38 @@ public final class AltarService {
         Magic.plugin.getLogger().info("[Magic] Blood altar " + altar.getId() + " placed by character "
                 + character + " at " + altar.blockKey());
         return "blood.altar.placed";
+    }
+
+    /** The altar stands square in its new chamber, its front to the gate. */
+    private static void shaped(BloodAltar altar, AltarRoom.Plan room, Style style) {
+        altar.setGate(room.gate());
+        altar.face(room.gate() != null ? room.gate() : side(altar.getYaw()));
+        altar.setStyle(room.gate() != null ? style.key() : null);
+    }
+
+    /**
+     * Whether a claim or somebody's installation holds a corner of the ground this chamber would lock.
+     * own: the altar already standing there, or null.
+     */
+    static boolean claimed(Player player, Block target, BlockFace gate, BloodAltar own) {
+        asking = own;
+        try {
+            for (Block corner : AltarRoom.corners(target, gate)) {
+                BlockPlaceEvent edge = new BlockPlaceEvent(corner, corner.getState(), corner.getRelative(BlockFace.DOWN),
+                        new ItemStack(Material.STONE), player, true, EquipmentSlot.HAND);
+                Bukkit.getPluginManager().callEvent(edge);
+                if (edge.isCancelled() || !edge.canBuild()) {
+                    return true;
+                }
+            }
+            return false;
+        } finally {
+            asking = null;
+        }
+    }
+
+    static BloodAltar asking() {
+        return asking;
     }
 
     /** The side of an altar that something at this yaw faces. */
@@ -159,29 +202,36 @@ public final class AltarService {
     }
 
     /**
-     * Builds the altar's chamber anew as one placed today would get it, whatever it stands in now. Its
-     * owner's progress, the altar, what stands on its pedestals and how far it has turned the room stay. Changes nothing
-     * and returns the refusal when something is in the way; null when the altar's
-     * world is not loaded or chambers are switched off (placement.room.enabled).
+     * What building this altar's chamber anew in this style would change; null when the altar's ground is
+     * not loaded or chambers are switched off (placement.room.enabled).
      */
-    static AltarRoom.Plan rebuild(BloodAltar altar) {
+    static AltarRoom.Plan draft(BloodAltar altar, Style style) {
         Block target = altar.block();
         if (target == null || !BloodConfig.roomEnabled() || !AltarRoom.loaded(target)) {
             return null;
         }
         List<Furniture> pedestals = AltarPedestals.standing(altar);
-        if (pedestals == null) {
-            return null;
-        }
-        AltarRoom.Plan room = AltarRoom.plan(target, side(altar.getYaw()), altar, pedestals);
-        if (room.verdict() != AltarRoom.Verdict.OK) {
+        return pedestals == null ? null
+                : AltarRoom.plan(target, side(altar.getYaw()), style, altar, pedestals);
+    }
+
+    /**
+     * Builds the altar's chamber anew as one placed today would get it, whatever it stands in now. Its
+     * owner's progress, the altar, what stands on its pedestals and how far it has turned the room stay. Changes nothing
+     * and returns the refusal when something is in the way, or null as {@link #draft} does.
+     */
+    static AltarRoom.Plan rebuild(BloodAltar altar, Style style) {
+        AltarRoom.Plan room = draft(altar, style);
+        if (room == null || room.verdict() != AltarRoom.Verdict.OK) {
             return room;
         }
+        Block target = altar.block();
+        List<Furniture> pedestals = AltarPedestals.standing(altar);
         int turned = altar.getCorrupted().size();
         AltarCorruption.restore(altar);
         room.apply();
         room.settle(target, null);
-        altar.setGate(room.gate());
+        shaped(altar, room, style);
         AltarPedestals.renew(altar, target, pedestals);
         refresh(altar);
         for (int round = 0; round < TURN_ROUNDS; round++) {
@@ -189,7 +239,7 @@ public final class AltarService {
         }
         BloodAltars.save();
         Magic.plugin.getLogger().info("[Magic] Blood altar " + altar.getId() + " at " + altar.blockKey()
-                + ": chamber rebuilt, gate " + room.gate());
+                + ": chamber rebuilt as " + style.key() + ", gate " + room.gate());
         return room;
     }
 
@@ -297,6 +347,13 @@ public final class AltarService {
             WhisperService.tell(player, "blood.altar.next." + next,
                     "left", String.valueOf(Math.max(0, AnimalConfig.speciesRequired() - record.getSpecies().size())),
                     "wait", AnimalRiteService.wait(record));
+            if (!record.getSpecies().isEmpty()) {
+                WhisperService.tell(player, "blood.altar.next.given",
+                        "kinds", String.join(", ", record.getSpecies()).replace('_', ' '));
+            }
+        }
+        if (record != null) {
+            AltarStyles.hint(player, altar);
         }
     }
 

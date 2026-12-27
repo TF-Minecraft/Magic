@@ -79,6 +79,7 @@ class ArtefactsAndPoolTest {
 
   BloodAltar altar() {
     BloodAltar altar = BloodAltar.create(mageId, mage.getUniqueId().toString(), target, 0f, 1L);
+    altar.setStyle("plain");
     BloodAltars.add(altar);
     return altar;
   }

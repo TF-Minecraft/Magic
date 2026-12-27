@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /** One character's blood path, saved as data/bloodmagic/characters/&lt;characterId&gt;.json. */
 public final class BloodRecord {
@@ -52,6 +53,10 @@ public final class BloodRecord {
     private long ownAnimalDay;
     /** Whisper gained on ownAnimalDay from killing the character's own animals (the daily cap). */
     private double ownAnimalWhisper;
+    /** Gifts the mage needs but does not carry (item kind), and since when. */
+    private Map<String, Long> missing = new HashMap<>();
+    /** The lastAnimalAt whose rest the mage has been told is over. */
+    private long thirstToldFor;
 
     /**
      * One character sacrificed at the altar. rank: the victim's closeness rank when taken (1 = closest),
@@ -103,6 +108,10 @@ public final class BloodRecord {
         if (pending == null) {
             pending = new ArrayList<>();
         }
+        if (missing == null) {
+            missing = new HashMap<>();
+        }
+        missing.values().removeIf(Objects::isNull);
         if (resonance < 0 || Double.isNaN(resonance)) {
             resonance = 0;
         }
@@ -223,6 +232,18 @@ public final class BloodRecord {
 
     public void setLastAnimalAt(long lastAnimalAt) {
         this.lastAnimalAt = lastAnimalAt;
+    }
+
+    long getThirstToldFor() {
+        return thirstToldFor;
+    }
+
+    void setThirstToldFor(long thirstToldFor) {
+        this.thirstToldFor = thirstToldFor;
+    }
+
+    Map<String, Long> getMissing() {
+        return missing;
     }
 
     public String getAltarId() {

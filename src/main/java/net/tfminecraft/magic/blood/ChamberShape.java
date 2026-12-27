@@ -5,13 +5,14 @@ import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.type.Stairs;
 
 /**
  * The shape of an altar's chamber, always the same around the altar and turned so its way in faces the
  * gate side. Seen from the altar, u runs along the gate wall and v toward it; dy counts from the altar's
- * own height. Nine by nine inside, with nothing on the floor but the altar and a ring around it: the
- * three closed walls are rows of bays between columns, one block deep, in turn a pedestal and a niche
- * with candles, eight and seven in all. The ceiling is one block higher over the middle, and the gate is
+ * own height. Nine by nine inside, with nothing on the floor but the altar and a square ring around it: the
+ * three closed walls are rows of five bays, one block deep, each between two columns, in turn a pedestal
+ * and a niche with candles, eight and seven in all. The ceiling is one block higher over the middle, and the gate is
  * five wide with a short passage cleared behind it.
  */
 final class ChamberShape {
@@ -19,8 +20,7 @@ final class ChamberShape {
     /** Blocks from the altar to the walls' inner side. */
     private static final int HALF = 4;
     /** The ring in the floor lies this far from the altar. */
-    private static final double RING = 3;
-    private static final double RING_WIDTH = 0.65;
+    private static final int RING = 3;
     /** Half the gate's width. */
     static final int GATE_HALF = 2;
     /** How many blocks behind the gate are cleared, so it always leads out of the locked ground. */
@@ -133,9 +133,9 @@ final class ChamberShape {
             return null;
         }
         if (v == wall || across == along) {
-            // Beside the gate, and the corners the outermost bays show a side of.
+            // Beside the gate, and the corners: the outermost bays have a column on that side too.
             return dy < 0 || reach > wall ? null
-                    : v == wall && across == GATE_HALF + 1 ? pillar(dy, height) : solid(dy, height);
+                    : across == GATE_HALF + 1 || across == wall ? column(dy, height) : solid(dy, height);
         }
         Bay bay = across > along ? bay(true, v) : bay(false, u);
         boolean open = dy >= (bay == Bay.CANDLE ? 1 : 0) && dy < height - 1;
@@ -152,7 +152,7 @@ final class ChamberShape {
         return switch (bay) {
             case PEDESTAL -> Part.OPEN;
             case CANDLE -> dy == 0 ? Part.BASE : dy == 1 ? Part.CANDLE : Part.OPEN;
-            case COLUMN -> dy == 0 ? Part.PILLAR_END : Part.PILLAR;
+            case COLUMN -> column(dy, height);
         };
     }
 
@@ -168,19 +168,29 @@ final class ChamberShape {
         return dy == 0 ? Part.BASE : dy == height - 1 ? Part.CORNICE : Part.WALL;
     }
 
+    private static Part column(int dy, int height) {
+        return dy == 0 ? Part.PILLAR_END : dy == height - 1 ? Part.CORNICE : Part.PILLAR;
+    }
+
+    /** How the ceiling's stairs at this spot turn: around the corner where two of its sides meet. */
+    static Stairs.Shape bend(int u, int v) {
+        if (Math.abs(u) != Math.abs(v)) {
+            return Stairs.Shape.STRAIGHT;
+        }
+        return u > 0 == v > 0 ? Stairs.Shape.INNER_RIGHT : Stairs.Shape.INNER_LEFT;
+    }
+
     private static Part inside(int u, int v, int dy, int height) {
         int half = HALF;
         int reach = Math.max(u, v);
         if (dy == -1) {
-            double away = Math.sqrt(u * u + v * v);
-            boolean ring = away >= RING && away < RING + RING_WIDTH;
-            return ring || reach <= 1 ? Part.RING : Part.FLOOR;
+            return reach == RING || reach <= 1 ? Part.RING : Part.FLOOR;
         }
         if (dy < height) {
             return Part.OPEN;
         }
         if (dy == height) {
-            if (reach == half || u == v && u == half - 1) {
+            if (reach == half) {
                 return Part.CEILING;
             }
             return reach == half - 1 ? Part.VAULT : Part.OPEN;
@@ -201,21 +211,17 @@ final class ChamberShape {
         return u == GATE_HALF && dy == height - 1 ? Part.VAULT : Part.OPEN;
     }
 
-    private static Part pillar(int dy, int height) {
-        return dy == 0 || dy == height - 1 ? Part.PILLAR_END : Part.PILLAR;
-    }
-
-    /** The seven niches' candles, in the order they are lit: around the room from one side of the gate to the other. */
+    /** The seven niches' candles, in the order they are lit: from the one across from the gate forward, side by side. */
     static List<Block> niches(Frame frame) {
         int wall = wall();
-        return List.of(frame.at(wall, 2, 1), frame.at(wall, -2, 1), frame.at(4, -wall, 1), frame.at(0, -wall, 1),
-                frame.at(-4, -wall, 1), frame.at(-wall, -2, 1), frame.at(-wall, 2, 1));
+        return List.of(frame.at(0, -wall, 1), frame.at(4, -wall, 1), frame.at(-4, -wall, 1), frame.at(wall, -2, 1),
+                frame.at(-wall, -2, 1), frame.at(wall, 2, 1), frame.at(-wall, 2, 1));
     }
 
     /** Where a pedestal stands, and the side of it the wall is on. */
     record Stand(Block block, BlockFace outward) {}
 
-    /** The eight pedestals' places, around the room the same way. */
+    /** The eight pedestals' places, around the room from one side of the gate to the other. */
     static List<Stand> stands(Frame frame) {
         int wall = wall();
         return List.of(stand(frame, wall, 4), stand(frame, wall, 0), stand(frame, wall, -4), stand(frame, 2, -wall),

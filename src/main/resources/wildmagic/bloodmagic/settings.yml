@@ -43,15 +43,15 @@ placement:
   # Refuse any WorldGuard region except the ids listed here (needs WorldGuard).
   deny_regions: true
   allowed_regions: []
-  # Placing the altar builds its chamber around it, the same for everyone: 9 by 9 inside with a ring in the
+  # Placing the altar builds its chamber around it, the same for everyone: 9 by 9 inside with a square ring in the
   # floor and a ceiling one block higher over the middle. In the three closed walls, between columns, stand
-  # the eight pedestals and in turn with them seven niches of candles, one lit for each kind of animal
-  # given. The altar is sat on to meditate. The chamber is
+  # the eight pedestals and in turn with them seven niches, each with a single unlit candle: every kind of
+  # animal given turns one into four burning ones. The altar is sat on to meditate. The chamber is
   # closed on every side but the gate, 5 wide, on the side with the biggest way in (none = behind the
   # mage), with a passage 3 deep cleared behind it. If it would hit water or lava, a container, a door or
   # other fixture, bedrock, another altar's ground, claimed ground or open sky, the stone refuses, says why
   # and shows the mage the chamber's outline and the block in the way. The room stays when the altar is
-  # purified. /magic blood altar rebuild <player|altar id> builds it anew around an altar already placed.
+  # purified. /magic blood altar rebuild <player|altar id> [style] builds it anew around an altar already placed.
   room:
     enabled: true
     # The ground nobody but staff (magic.blood.bypass) may place, break or hang anything in, in blocks from
@@ -67,6 +67,7 @@ placement:
     # blocks as it does deepslate. Keep them out of the bloodmagic lists in artifacts/shrines.yml, or every
     # chamber counts as a shrine from the start. vault takes stairs. candle is the
     # exception: it stands out of reach of any pedestal a shrine is scored from.
+    # These are the plain blocks: each style below lays only the parts it names in something else.
     # altar_light: the stone glows (an unseen light just above it), 0-15, 0 for none.
     design:
       height: 4
@@ -82,8 +83,61 @@ placement:
       pillar_end: [CHISELED_DEEPSLATE]
       vault: [DEEPSLATE_BRICK_STAIRS]
       candle: [RED_CANDLE]
+    # The looks a mage chooses from, the first unless they do: crouching and right-clicking with the stone in
+    # hand shows the next one, laying it down builds it. The keeper of a standing altar crouches and
+    # right-clicks it with an empty hand, then touches it standing up within 10 seconds to have the chamber
+    # rebuilt; that again only after change_hours. name is said in the middle of a sentence. All of them are
+    # blood magic's own: bone, soul soil and the word crypt are left for necromancy. One style or none = no choice.
+    # Mages can mine these blocks once an altar is purified, so keep to cheap ones.
+    change_hours: 24
+    styles:
+      deep:
+        name: the Deep Chamber
+      chapel:
+        name: the Black Chapel
+        floor: [POLISHED_BLACKSTONE_BRICKS, POLISHED_BLACKSTONE_BRICKS, POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS]
+        ring: [CHISELED_POLISHED_BLACKSTONE]
+        base: [POLISHED_BLACKSTONE]
+        walls: [POLISHED_BLACKSTONE_BRICKS, POLISHED_BLACKSTONE_BRICKS, POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS, BLACKSTONE]
+        cornice: [POLISHED_BLACKSTONE]
+        ceiling: [POLISHED_BLACKSTONE_BRICKS, POLISHED_BLACKSTONE_BRICKS, POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS]
+        keystone: [CHISELED_POLISHED_BLACKSTONE]
+        pillar_end: [CHISELED_POLISHED_BLACKSTONE]
+        vault: [POLISHED_BLACKSTONE_BRICK_STAIRS]
+      red:
+        name: the Red Chamber
+        pillar: [STRIPPED_MANGROVE_LOG]
+      cellar:
+        name: the Slaughter Cellar
+        floor: [BRICKS]
+        ring: [DARK_OAK_PLANKS]
+        base: [BRICKS]
+        walls: [BRICKS]
+        cornice: [DARK_OAK_PLANKS]
+        ceiling: [DARK_OAK_PLANKS]
+        keystone: [BRICKS]
+        pillar: [DARK_OAK_LOG]
+        pillar_end: [DARK_OAK_LOG]
+        vault: [BRICK_STAIRS]
+      temple:
+        name: the Offering Temple
+        floor: [STONE_BRICKS, STONE_BRICKS, STONE_BRICKS, CRACKED_STONE_BRICKS]
+        ring: [POLISHED_GRANITE]
+        base: [STONE_BRICKS]
+        walls: [STONE_BRICKS, STONE_BRICKS, STONE_BRICKS, CRACKED_STONE_BRICKS]
+        cornice: [STONE_BRICKS]
+        ceiling: [STONE_BRICKS, STONE_BRICKS, STONE_BRICKS, CRACKED_STONE_BRICKS]
+        keystone: [CHISELED_STONE_BRICKS]
+        pillar: [POLISHED_GRANITE]
+        pillar_end: [CHISELED_STONE_BRICKS]
+        vault: [STONE_BRICK_STAIRS]
   # How often (minutes) altars of dead owners are checked and purified.
   purify_check_minutes: 10
+
+gifts:
+  # A ritual knife, blood knife or altar stone a mage still needs but has not had on them (or in their ender
+  # chest) for this many hours comes back to them. 0 = never.
+  return_hours: 24
 
 hunt:
   # True path: points of character sacrifices needed for the True class.

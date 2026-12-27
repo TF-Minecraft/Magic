@@ -46,6 +46,7 @@ public final class AltarDisplays {
         Entity existing = altar.getDisplayId() != null ? Bukkit.getEntity(altar.getDisplayId()) : null;
         if (existing instanceof ItemDisplay display) {
             display.setItemStack(model(altar.getLevel()));
+            display.setRotation(altar.getYaw(), 0f);
             return recorded;
         }
         ItemDisplay display = spawn(altar);

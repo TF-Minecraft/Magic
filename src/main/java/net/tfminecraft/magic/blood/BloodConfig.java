@@ -47,6 +47,10 @@ public final class BloodConfig {
     private static final int LOCK_ABOVE = 8;
     private static final int LOCK_BELOW = 6;
     private static int roomHeight = ROOM_HEIGHT;
+    private static final int GIFT_RETURN_HOURS = 24;
+    private static long giftReturnMillis = GIFT_RETURN_HOURS * 3_600_000L;
+    private static final int ROOM_CHANGE_HOURS = 24;
+    private static long roomChangeMillis = ROOM_CHANGE_HOURS * 3_600_000L;
     private static int lockSides = LOCK_SIDES;
     private static int lockGate = LOCK_GATE;
     private static int lockAbove = LOCK_ABOVE;
@@ -145,7 +149,10 @@ public final class BloodConfig {
         lockGate = Math.max(0, config.getInt("placement.room.lock.gate", LOCK_GATE));
         lockAbove = Math.max(0, config.getInt("placement.room.lock.above", LOCK_ABOVE));
         lockBelow = Math.max(0, config.getInt("placement.room.lock.below", LOCK_BELOW));
-        RoomTemplate.load(config.getConfigurationSection("placement.room.design"), log);
+        giftReturnMillis = Math.max(0, config.getLong("gifts.return_hours", GIFT_RETURN_HOURS)) * 3_600_000L;
+        roomChangeMillis = Math.max(0, config.getLong("placement.room.change_hours", ROOM_CHANGE_HOURS)) * 3_600_000L;
+        RoomTemplate.load(config.getConfigurationSection("placement.room.design"),
+                config.getConfigurationSection("placement.room.styles"), log);
         huntPointsRequired = Math.max(1, config.getInt("hunt.points_required", 7));
         WhisperConfig.load(config.getConfigurationSection("whispers"), config.getConfigurationSection("voices"), log);
         OccultistHints.load(config.getConfigurationSection("hints"), log);
@@ -201,6 +208,8 @@ public final class BloodConfig {
         lockGate = LOCK_GATE;
         lockAbove = LOCK_ABOVE;
         lockBelow = LOCK_BELOW;
+        giftReturnMillis = GIFT_RETURN_HOURS * 3_600_000L;
+        roomChangeMillis = ROOM_CHANGE_HOURS * 3_600_000L;
         RoomTemplate.reset();
         enabled = false;
         ITEMS.clear();
@@ -302,6 +311,16 @@ public final class BloodConfig {
     /** Whether placing the altar shapes its meditation room (placement.room). */
     public static boolean roomEnabled() {
         return roomEnabled;
+    }
+
+    /** After how long a lost knife or stone comes back to its mage (gifts.return_hours); 0 for never. */
+    static long giftReturnMillis() {
+        return giftReturnMillis;
+    }
+
+    /** How long a mage waits before their chamber can take another look (placement.room.change_hours). */
+    static long roomChangeMillis() {
+        return roomChangeMillis;
     }
 
     public static int roomHeight() {

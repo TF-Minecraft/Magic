@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 
 import org.bukkit.Location;
@@ -26,10 +25,11 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.magic.blood.ChamberShape.Frame;
 import net.tfminecraft.magic.blood.ChamberShape.Part;
+import net.tfminecraft.magic.blood.RoomTemplate.Style;
 
 /**
  * The altar is sat on to meditate, with its eight pedestals in the walls around it. Placing it builds its chamber around it (see {@link ChamberShape}):
- * the same room for everyone, closed on every side but the gate. The gate opens on the side with the
+ * the same room for everyone in the look they chose, closed on every side but the gate. The gate opens on the side with the
  * biggest way in, or without one behind the mage, and a short passage is cleared behind it. Something
  * built that must not move, water or lava in or against the room, claimed ground or opening the rock to
  * the sky refuses the stone instead. Afterwards the chamber and the ground around it are locked: only
@@ -138,16 +138,20 @@ public final class AltarRoom {
         return true;
     }
 
-    /** The plan for an altar at target whose mage stands on this side of it. */
-    public static Plan plan(Block target, BlockFace behind) {
-        return plan(target, behind, null, List.of());
+    /** The plan for an altar at target whose mage stands on this side of it, in the first style. */
+    static Plan plan(Block target, BlockFace behind) {
+        return plan(target, behind, RoomTemplate.style(null));
+    }
+
+    static Plan plan(Block target, BlockFace behind, Style style) {
+        return plan(target, behind, style, null, List.of());
     }
 
     /**
      * The same for an altar that already stands there (self) with these pedestals: its own work is no
      * obstacle. Pedestals that already stand where they belong are left alone.
      */
-    static Plan plan(Block target, BlockFace behind, BloodAltar self, List<Furniture> pedestals) {
+    static Plan plan(Block target, BlockFace behind, Style style, BloodAltar self, List<Furniture> pedestals) {
         if (!BloodConfig.roomEnabled()) {
             return new Plan(Verdict.OK, List.of(), Map.of(), null, null, null);
         }
@@ -162,7 +166,7 @@ public final class AltarRoom {
         if (shared != null) {
             return Plan.refused(Verdict.FIXTURE, shared);
         }
-        Random random = new Random(target.getX() * 341873128712L + target.getY() * 132897987541L + target.getZ());
+        long seed = target.getX() * 341873128712L + target.getY() * 132897987541L + target.getZ();
         List<Block> carve = new ArrayList<>();
         Map<Block, BlockData> lay = new LinkedHashMap<>();
         int thin = 0;
@@ -189,7 +193,10 @@ public final class AltarRoom {
                     if (part == Part.OPEN) {
                         carve.add(block);
                     } else {
-                        lay.put(block, RoomTemplate.block(part, frame.outward(u, v >= wall ? 0 : v), random));
+                        // Worn blocks lie alike on the left and the right.
+                        int along = v >= wall ? 0 : v;
+                        lay.put(block, RoomTemplate.block(style, part, frame.outward(u, along), ChamberShape.bend(u, along),
+                                seed + Math.abs(u) * 10_007L + v * 499_979L + dy * 7_368_787L));
                     }
                 }
                 if (Math.max(Math.abs(u), Math.abs(v)) < wall && BloodConfig.requireUnderground()) {
@@ -351,8 +358,7 @@ public final class AltarRoom {
         for (Block block : ChamberShape.niches(new Frame(target, altar.getGate()))) {
             boolean burning = order++ < lit;
             if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)
-                    && block.getBlockData() instanceof Candle candle && candle.isLit() != burning) {
-                candle.setLit(burning);
+                    && block.getBlockData() instanceof Candle candle && RoomTemplate.burn(candle, burning)) {
                 block.setBlockData(candle, false);
             }
         }

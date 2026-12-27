@@ -141,6 +141,12 @@ class BloodCommandTest {
       chest.setType(Material.AIR);
       run(console, "blood altar rebuild Mage");
       assertEquals("blood.admin.altar_rebuilt", console.nextMessage());
+      run(console, "blood altar rebuild Mage nothing");
+      assertEquals("blood.admin.usage", console.nextMessage());
+      run(console, "blood altar purify Mage plain");
+      assertEquals("blood.admin.usage", console.nextMessage());
+      run(console, "blood altar rebuild Mage plain");
+      assertEquals("blood.admin.altar_rebuilt", console.nextMessage());
       run(console, "blood altar purify Mage");
       assertEquals("blood.admin.altar_purified", console.nextMessage());
       assertNull(BloodAltars.at(target));
@@ -170,6 +176,10 @@ class BloodCommandTest {
       assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "list", ""}));
       assertEquals(List.of("Mage"), BloodCommand.complete(new String[] {"blood", "info", ""}));
       assertTrue(BloodCommand.complete(new String[] {"blood", "stage", "Mage", ""}).contains("hunt"));
+      assertEquals(List.of("plain"), BloodCommand.complete(new String[] {"blood", "altar", "rebuild", "Mage", ""}));
+      assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "altar", "purify", "Mage", ""}));
+      assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "target", "Mage", "set", ""}));
+      assertEquals(List.of(), BloodCommand.complete(new String[] {"blood", "altar", "rebuild", "Mage", "plain", ""}));
       assertTrue(BloodCommand.complete(new String[] {"blood", "path", "Mage", ""}).contains("devotee"));
       assertTrue(BloodCommand.complete(new String[] {"blood", "give", "Mage", ""}).contains("blood_knife"));
       BloodAltar altar = BloodAltar.create("x", "o", fx.pocket(0, 10, 0), 0f, 1L);
