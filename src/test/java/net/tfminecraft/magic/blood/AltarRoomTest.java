@@ -362,6 +362,11 @@ class AltarRoomTest {
     broken.setType(Material.STONE);
     AltarService.refresh(altar);
     assertEquals(6, lit(), "all that are left");
+    // A niche in a chunk that loads after the altar's own catches up then.
+    AltarRoom.light(altar, 0);
+    assertEquals(0, lit());
+    new BloodListener().onEntitiesLoad(new org.bukkit.event.world.EntitiesLoadEvent(fx.world.getChunkAt(-1, -1), List.of()));
+    assertEquals(6, lit());
     fx.world.unloadChunk(-1, -1);
     record.setStage(BloodStage.ANIMAL);
     AltarRoom.light(altar, 0);

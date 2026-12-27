@@ -313,6 +313,35 @@ class AltarStylesTest {
   }
 
   @Test
+  void aRebuildRefusedAtTheLastMomentCostsNothing() {
+    BloodAltar altar = old();
+    var plugin = org.mockbukkit.mockbukkit.MockBukkit.createMockPlugin();
+    fx.server.getPluginManager().registerEvents(new Listener() {
+      @EventHandler
+      public void onPlace(BlockPlaceEvent event) {
+        fx.world.getBlockAt(2, 10, 3).setType(Material.CHEST);
+      }
+    }, plugin);
+    mage.setSneaking(true);
+    click(null, target);
+    assertEquals("blood.altar.room.shown", mage.nextMessage());
+    mage.setSneaking(false);
+    click(null, target);
+    assertEquals("blood.altar.room.blocked", mage.nextMessage());
+    assertNull(mage.nextMessage());
+    assertEquals(0, altar.getStyledAt());
+    assertNull(altar.getStyle());
+  }
+
+  @Test
+  void withBloodMagicOffTheWallsStay() throws Exception {
+    old();
+    BloodConfig.load(Files.writeString(temp.resolve("off.yml"), Files.readString(temp.resolve("s.yml"))
+        .replace("enabled: true", "enabled: false")).toFile(), fx.logger);
+    assertFalse(AltarStyles.offered());
+  }
+
+  @Test
   void theWallsWaitWhileTheKeeperIsBusy() {
     old();
     mage.setSneaking(true);

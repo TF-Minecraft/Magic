@@ -259,6 +259,11 @@ public final class AltarService {
         }
     }
 
+    /** Only its candles: its chamber can reach into a chunk that loads after the altar's own. */
+    static void relight(BloodAltar altar) {
+        AltarRoom.light(altar, candles(BloodRecords.get(altar.getOwnerCharacter())));
+    }
+
     /** Refreshes the character's altar, if it has one. */
     public static void refreshFor(String characterId) {
         BloodAltar altar = BloodAltars.ofCharacter(characterId);

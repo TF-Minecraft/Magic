@@ -402,6 +402,8 @@ public final class BloodListener implements Listener {
                 event.getChunk().getX(), event.getChunk().getZ())) {
             AltarService.refresh(altar);
         }
+        BloodAltars.near(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ())
+                .forEach(AltarService::relight);
     }
 
     @EventHandler

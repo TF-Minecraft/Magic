@@ -42,7 +42,7 @@ final class AltarStyles {
 
     /** Whether there is anything to choose from. */
     static boolean offered() {
-        return BloodConfig.roomEnabled() && RoomTemplate.keys().size() > 1;
+        return BloodConfig.isEnabled() && BloodConfig.roomEnabled() && RoomTemplate.keys().size() > 1;
     }
 
     /** The carried stone shows its look, the next one when asked again, and its outline at target (or null). */
@@ -116,8 +116,13 @@ final class AltarStyles {
             WhisperService.tell(player, "blood.altar.room.claimed");
             return;
         }
+        // The claim plugins just asked may have changed something, so the rebuild can still refuse.
+        long before = altar.getStyledAt();
         altar.setStyledAt(clock.getAsLong());
-        AltarService.rebuild(altar, style);
+        if (told(player, altar, AltarService.rebuild(altar, style)) == null) {
+            altar.setStyledAt(before);
+            return;
+        }
         AltarOutline.hide(player.getUniqueId());
         BloodFx.play("altar_placed", altar.center(), player);
         WhisperService.tell(player, "blood.altar.room.done", "room", style.name());
@@ -127,7 +132,11 @@ final class AltarStyles {
 
     /** What the change would do, or null after telling the mage why it cannot be. */
     private static AltarRoom.Plan possible(Player player, BloodAltar altar, Style style) {
-        AltarRoom.Plan room = AltarService.draft(altar, style);
+        return told(player, altar, AltarService.draft(altar, style));
+    }
+
+    /** The plan if it can be built, or null after telling the mage why it cannot. */
+    private static AltarRoom.Plan told(Player player, BloodAltar altar, AltarRoom.Plan room) {
         if (room == null) {
             WhisperService.tell(player, "blood.altar.room.unavailable");
             return null;
