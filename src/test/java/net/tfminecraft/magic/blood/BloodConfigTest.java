@@ -39,7 +39,7 @@ class BloodConfigTest {
     assertTrue(BloodConfig.isEnabled());
     assertEquals(3.0f, BloodConfig.displayScale());
     // An empty section in a later file takes nothing away.
-    Files.writeString(dir.resolve("c.yml"), "altar: {}\n");
+    Files.writeString(dir.resolve("c.yml"), "altar: { display_scale: {} }\n");
     assertTrue(BloodConfig.load(dir.toFile(), log));
     assertEquals(3.0f, BloodConfig.displayScale());
     Files.writeString(dir.resolve("c.yml"), "altar: [unclosed\n");

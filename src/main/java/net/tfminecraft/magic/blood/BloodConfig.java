@@ -98,7 +98,7 @@ public final class BloodConfig {
                 ConfigurationSection section = loaded.getConfigurationSection(key);
                 if (section == null) {
                     config.set(key, loaded.get(key));
-                } else if (section.getKeys(false).isEmpty() && !config.isConfigurationSection(key)) {
+                } else if (section.getKeys(false).isEmpty() && !config.contains(key)) {
                     config.createSection(key);
                 }
             }
