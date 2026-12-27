@@ -334,6 +334,19 @@ class AltarStylesTest {
   }
 
   @Test
+  void aLookThatChangesNothingStillCounts() throws Exception {
+    BloodConfig.load(Files.writeString(temp.resolve("e.yml"), """
+        enabled: true
+        placement:
+          room:
+            styles:
+              deep: {}
+              two: {walls: [BRICKS]}
+        """).toFile(), fx.logger);
+    assertEquals(List.of("deep", "two"), RoomTemplate.keys());
+  }
+
+  @Test
   void withBloodMagicOffTheWallsStay() throws Exception {
     old();
     BloodConfig.load(Files.writeString(temp.resolve("off.yml"), Files.readString(temp.resolve("s.yml"))

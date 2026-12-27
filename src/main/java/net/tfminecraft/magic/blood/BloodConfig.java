@@ -95,8 +95,11 @@ public final class BloodConfig {
                 return false;
             }
             for (String key : loaded.getKeys(true)) {
-                if (!loaded.isConfigurationSection(key)) {
+                ConfigurationSection section = loaded.getConfigurationSection(key);
+                if (section == null) {
                     config.set(key, loaded.get(key));
+                } else if (section.getKeys(false).isEmpty() && !config.isConfigurationSection(key)) {
+                    config.createSection(key);
                 }
             }
         }
@@ -147,7 +150,8 @@ public final class BloodConfig {
         roomHeight = Math.max(3, Math.min(8, config.getInt("placement.room.design.height", ROOM_HEIGHT)));
         lockSides = Math.max(0, config.getInt("placement.room.lock.sides", LOCK_SIDES));
         lockGate = Math.max(0, config.getInt("placement.room.lock.gate", LOCK_GATE));
-        lockAbove = Math.max(0, config.getInt("placement.room.lock.above", LOCK_ABOVE));
+        // Never less than the chamber's own roof.
+        lockAbove = Math.max(roomHeight + 1, config.getInt("placement.room.lock.above", LOCK_ABOVE));
         lockBelow = Math.max(0, config.getInt("placement.room.lock.below", LOCK_BELOW));
         giftReturnMillis = Math.max(0, config.getLong("gifts.return_hours", GIFT_RETURN_HOURS)) * 3_600_000L;
         roomChangeMillis = Math.max(0, config.getLong("placement.room.change_hours", ROOM_CHANGE_HOURS)) * 3_600_000L;

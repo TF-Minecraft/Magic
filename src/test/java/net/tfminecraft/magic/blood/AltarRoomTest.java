@@ -259,6 +259,11 @@ class AltarRoomTest {
 
     AltarRegions.setQuery(location -> location.getBlockX() == 8 ? List.of("claim") : List.of());
     assertEquals(AltarRoom.Verdict.REGION, AltarRoom.plan(target, BlockFace.EAST).verdict());
+    // One that begins above the floor counts too, but not over the ceiling.
+    AltarRegions.setQuery(location -> location.getBlockY() >= 13 ? List.of("claim") : List.of());
+    assertEquals(AltarRoom.Verdict.REGION, AltarRoom.plan(target, BlockFace.EAST).verdict());
+    AltarRegions.setQuery(location -> location.getBlockY() >= 16 ? List.of("claim") : List.of());
+    assertEquals(AltarRoom.Verdict.OK, AltarRoom.plan(target, BlockFace.EAST).verdict());
     AltarRegions.setQuery(location -> List.of());
 
     // A narrow shaft down into the room is closed again, a wide one opens the rock.
@@ -313,12 +318,16 @@ class AltarRoomTest {
     buried.teleport(new org.bukkit.Location(fx.world, 5.5, 10, -2.5));
     PlayerMock ducked = fx.server.addPlayer("Ducked");
     ducked.teleport(new org.bukkit.Location(fx.world, 0.5, 13, 3.5));
+    PlayerMock next = fx.server.addPlayer("Next");
+    next.teleport(new org.bukkit.Location(fx.world, 0.5, 10, 6.6));
+    assertTrue(plan.lay().containsKey(next.getLocation().getBlock()), "the outermost layer");
     var item = fx.world.dropItem(new org.bukkit.Location(fx.world, 5.5, 10, 1.5), new org.bukkit.inventory.ItemStack(Material.STONE));
     plan.apply();
     plan.settle(target, mage);
     assertEquals(new org.bukkit.Location(fx.world, 2.5, 10, 0.5, 30f, 10f), mage.getLocation());
     assertEquals(4.5, friend.getLocation().getZ(), "above the rock, not in it");
     assertEquals(2.5, buried.getLocation().getX());
+    assertEquals(2.5, next.getLocation().getX());
     assertEquals(2.5, ducked.getLocation().getX(), "their head was in the ceiling");
     assertEquals(5.5, item.getLocation().getX());
     mage.teleport(new org.bukkit.Location(fx.world, 4.5, 15, 0.5));

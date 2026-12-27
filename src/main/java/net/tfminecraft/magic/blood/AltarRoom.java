@@ -95,9 +95,12 @@ public final class AltarRoom {
             if (gate == null) {
                 return;
             }
-            int reach = ChamberShape.wall() + 1;
+            // Out to the outer edge of the farthest block it lays, the passage's floor and a high ceiling included.
+            int reach = ChamberShape.wall() + ChamberShape.PASSAGE + 1;
+            int high = BloodConfig.roomHeight() + 2;
             Location inside = target.getRelative(gate, 2).getLocation().clone().add(0.5, 0, 0.5);
-            for (Entity entity : target.getWorld().getNearbyEntities(target.getLocation(), reach, reach, reach)) {
+            for (Entity entity : target.getWorld().getNearbyEntities(target.getLocation().clone().add(0.5, 0.5, 0.5),
+                    reach, high, reach)) {
                 Block feet = entity.getLocation().getBlock();
                 boolean shut = lay.containsKey(feet) || lay.containsKey(feet.getRelative(BlockFace.UP));
                 if (entity instanceof LivingEntity && (shut || entity.equals(placer) && !carve.contains(feet))) {
@@ -189,6 +192,10 @@ public final class AltarRoom {
                     Verdict refusal = own ? Verdict.OK : obstacle(part, block, v >= wall, self);
                     if (refusal != Verdict.OK) {
                         return Plan.refused(refusal, block);
+                    }
+                    // A region can begin above the floor.
+                    if (AltarRegions.blocked(block.getLocation())) {
+                        return Plan.refused(Verdict.REGION, block);
                     }
                     if (part == Part.OPEN) {
                         carve.add(block);

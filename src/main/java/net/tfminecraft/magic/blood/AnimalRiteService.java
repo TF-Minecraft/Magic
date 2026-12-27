@@ -465,7 +465,9 @@ public final class AnimalRiteService {
         Bound bound = BOUND.remove(animal.getUniqueId());
         Player mage = bound != null ? Bukkit.getPlayer(bound.mage()) : wasted(animal);
         if (mage != null) {
-            silence(mage);
+            if (bound != null) {
+                silence(mage);
+            }
             mage.sendMessage(Messages.get("blood.animal.spoiled"));
         }
     }

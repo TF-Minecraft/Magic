@@ -240,9 +240,11 @@ class RoomLockTest {
 
   @Test
   void theLocksReachComesFromTheConfig() throws Exception {
-    config("placement:\n  room:\n    lock: { sides: 12, gate: -1, above: 3, below: 1 }\n");
-    assertEquals(List.of(12, 0, 3, 1), List.of(BloodConfig.lockSides(), BloodConfig.lockGate(),
+    config("placement:\n  room:\n    lock: { sides: 12, gate: -1, above: 6, below: 1 }\n");
+    assertEquals(List.of(12, 0, 6, 1), List.of(BloodConfig.lockSides(), BloodConfig.lockGate(),
         BloodConfig.lockAbove(), BloodConfig.lockBelow()));
+    config("placement:\n  room:\n    design: { height: 8 }\n");
+    assertEquals(9, BloodConfig.lockAbove(), "its own roof is always inside");
   }
 
   @Test
