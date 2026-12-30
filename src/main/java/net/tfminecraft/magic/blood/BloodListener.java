@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Locale;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -59,18 +61,31 @@ public final class BloodListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+        if (event.getAction() == Action.RIGHT_CLICK_AIR) {
+            turnStone(event, null);
+            return;
+        }
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
         Block clicked = event.getClickedBlock();
+        if (Tag.CANDLES.isTagged(clicked.getType()) && AltarRoom.chamberOf(clicked) != null
+                && !event.getPlayer().hasPermission(BYPASS)) {
+            // The chamber's candles say how much the stone has been given: no hand puts them out or lights them.
+            event.setCancelled(true);
+            return;
+        }
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
         BloodAltar altar = BloodAltars.at(clicked);
         if (altar != null) {
             event.setCancelled(true);
             Player player = event.getPlayer();
             ItemStack held = player.getInventory().getItemInMainHand();
             String character = AltarService.currentCharacter(player);
-            if (character != null && character.equalsIgnoreCase(altar.getOwnerCharacter())
-                    && BloodItems.is(held, BloodItemKind.BLOOD_KNIFE) && character.equalsIgnoreCase(BloodItems.owner(held))
+            boolean keeper = character != null && character.equalsIgnoreCase(altar.getOwnerCharacter());
+            if (keeper && BloodItems.is(held, BloodItemKind.BLOOD_KNIFE) && character.equalsIgnoreCase(BloodItems.owner(held))
                     && BloodChoice.canAnswer(player)) {
                 QuestionService.start(player);
                 return;
@@ -86,21 +101,58 @@ public final class BloodListener implements Listener {
                 WhisperService.tell(player, "blood.artefact.charge." + start.name().toLowerCase(Locale.ROOT));
                 return;
             }
-            AltarService.touch(player, altar);
+            if (!keeper || !held.getType().isAir() || !AltarStyles.touched(player, altar)) {
+                AltarService.touch(player, altar);
+            }
             return;
         }
         ItemStack hand = event.getItem();
         if (!BloodItems.is(hand, BloodItemKind.ALTAR)) {
             return;
         }
+        Block target = AltarPlacement.replaceable(clicked) ? clicked : clicked.getRelative(event.getBlockFace());
+        if (turnStone(event, target)) {
+            return;
+        }
         event.setCancelled(true);
         event.setUseItemInHand(Event.Result.DENY);
-        Block target = AltarPlacement.replaceable(clicked) ? clicked : clicked.getRelative(event.getBlockFace());
-        event.getPlayer().sendMessage(Messages.get(AltarService.place(event.getPlayer(), hand, target),
-                "size", String.valueOf(AltarRoom.size()), "height", String.valueOf(BloodConfig.roomHeight())));
+        event.getPlayer().sendMessage(Messages.get(AltarService.place(event.getPlayer(), hand, target)));
     }
 
-    /** The ritual knife binds a living animal onto its owner's altar. */
+    /** Crouching with the stone in hand has it show the looks its chamber can take instead of laying it down. */
+    private static boolean turnStone(PlayerInteractEvent event, Block target) {
+        if (event.getHand() != EquipmentSlot.HAND || !event.getPlayer().isSneaking() || !AltarStyles.offered()
+                || !BloodItems.is(event.getItem(), BloodItemKind.ALTAR)) {
+            return false;
+        }
+        event.setCancelled(true);
+        event.setUseItemInHand(Event.Result.DENY);
+        AltarStyles.turn(event.getPlayer(), event.getItem(), target);
+        return true;
+    }
+
+    /**
+     * The ritual knife binds a living animal onto its owner's altar. LOWEST: before Cooking turns strangers
+     * away from a horse, wolf or other tamed animal, which would leave the mage without any answer.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onKnife(PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !(event.getRightClicked() instanceof LivingEntity animal)
+                || animal instanceof Player
+                || !BloodItems.is(event.getPlayer().getInventory().getItemInMainHand(), BloodItemKind.RITUAL_KNIFE)) {
+            return;
+        }
+        event.setCancelled(true);
+        AnimalRiteService.knife(event.getPlayer(), animal);
+    }
+
+    /** Striking an animal in the chamber answers like the click does; LOWEST for the same reason. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onStrike(EntityDamageByEntityEvent event) {
+        AnimalRiteService.onStrike(event);
+    }
+
+    /** The ascended knife lays a downed victim on the altar, or takes hold of them to drag them there. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) {
@@ -126,15 +178,7 @@ public final class BloodListener implements Listener {
                 return;
             }
             layDown(mage, victim);
-            return;
         }
-        if (!(event.getRightClicked() instanceof LivingEntity animal) || animal instanceof Player
-                || !BloodItems.is(held, BloodItemKind.RITUAL_KNIFE)) {
-            return;
-        }
-        event.setCancelled(true);
-        AnimalRiteService.Bind result = AnimalRiteService.bind(event.getPlayer(), animal);
-        WhisperService.tell(event.getPlayer(), "blood.animal.bind." + result.name().toLowerCase(Locale.ROOT));
     }
 
     private static void layDown(Player mage, Player victim) {
@@ -228,6 +272,7 @@ public final class BloodListener implements Listener {
         // Nothing is remembered while the path is off (the minute tick that forgets old leads doesn't run then).
         if (BloodConfig.isEnabled()) {
             StolenClues.leashed(event.getEntity());
+            AnimalRiteService.onLeash(event.getPlayer(), event.getEntity());
         }
     }
 
@@ -243,7 +288,8 @@ public final class BloodListener implements Listener {
 
     /** The altar's chamber is the stone's: nobody but staff places, breaks or hangs anything in it. */
     static boolean locked(Player player, Block block) {
-        if (AltarRoom.lockedBy(block) == null || (player != null && player.hasPermission(BYPASS))) {
+        BloodAltar altar = AltarRoom.lockedBy(block);
+        if (altar == null || altar == AltarService.asking() || (player != null && player.hasPermission(BYPASS))) {
             return false;
         }
         if (player != null) {
@@ -305,16 +351,22 @@ public final class BloodListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent event) {
-        if (touchesAltar(event.getBlocks())) {
+        if (guarded(event.getBlock().getRelative(event.getDirection())) || moves(event.getBlocks(), event.getDirection())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
-        if (touchesAltar(event.getBlocks())) {
+        if (moves(event.getBlocks(), event.getDirection())) {
             event.setCancelled(true);
         }
+    }
+
+    /** Whether a piston would take a block out of a chamber or bring one in (either way: retracting pulls back). */
+    private static boolean moves(List<Block> blocks, BlockFace direction) {
+        return blocks.stream().anyMatch(block -> guarded(block) || guarded(block.getRelative(direction))
+                || guarded(block.getRelative(direction.getOppositeFace())));
     }
 
     /** Water or lava poured outside never runs into a chamber (it would wash its candles and wire away). */
@@ -350,6 +402,8 @@ public final class BloodListener implements Listener {
                 event.getChunk().getX(), event.getChunk().getZ())) {
             AltarService.refresh(altar);
         }
+        BloodAltars.near(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ())
+                .forEach(AltarService::relight);
     }
 
     @EventHandler
@@ -367,7 +421,8 @@ public final class BloodListener implements Listener {
         Player online = Bukkit.getPlayer(killer.ownerId());
         Player current = online != null && character.equalsIgnoreCase(AltarService.currentCharacter(online))
                 ? online : null;
-        WhisperService.addTo(character, killer.ownerId().toString(), WhisperConfig.characterKill(), current);
+        WhisperService.addTo(character, killer.ownerId().toString(), WhisperConfig.characterKill(), current,
+                OccultistHints.Deed.CHARACTER_KILL);
     }
 
     /** HIGHEST: after other damage plugins, so the ritual knife's stroke stays lethal on a bound animal. */
@@ -405,6 +460,7 @@ public final class BloodListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         CharacterRiteService.onQuit(event.getPlayer());
         WhisperService.forget(event.getPlayer().getUniqueId());
+        AltarService.forget(event.getPlayer().getUniqueId());
         AnimalRiteService.releaseFor(event.getPlayer().getUniqueId());
         QuestionService.forget(event.getPlayer().getUniqueId());
         CarryService.drop(event.getPlayer().getUniqueId());
@@ -437,12 +493,4 @@ public final class BloodListener implements Listener {
         BloodMeditation.stop(event.getPlayer().getUniqueId());
     }
 
-    private static boolean touchesAltar(List<Block> blocks) {
-        for (Block block : blocks) {
-            if (guarded(block)) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

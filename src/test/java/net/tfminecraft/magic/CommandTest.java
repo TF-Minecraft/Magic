@@ -22,6 +22,7 @@ import org.mockbukkit.mockbukkit.*;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockito.MockedStatic;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class CommandTest {
   ServerMock server;
   PlayerMock player;
@@ -68,8 +69,8 @@ class CommandTest {
 
   void expect(String key, String... args) {
     run(player, args);
-    assertEquals(key, player.nextMessage());
-    assertNull(player.nextMessage());
+    assertEquals(key, Said.next(player));
+    assertNull(Said.next(player));
   }
 
   List<String> tab(String... args) {
@@ -103,15 +104,20 @@ class CommandTest {
     expect("reload.failed", "reload");
     when(Magic.plugin.reloadAll()).thenReturn(true);
     expect("reload.success", "reload");
+    try (var texts = mockStatic(Texts.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+      texts.when(Texts::hasProblems).thenReturn(true);
+      run(player, "reload");
+      Said.keys(player, "reload.success", "reload.text_problems");
+    }
     run(player, "open");
     verify(Magic.plugin.getResonanceGuiManager()).tryOpen(player, true);
     var console = mock(CommandSender.class);
     when(console.hasPermission(anyString())).thenReturn(true);
     for (String route : List.of("open", "refresh", "rune", "fillchest")) run(console, route);
-    verify(console).sendMessage("open.players_only");
-    verify(console).sendMessage("gear.refresh.players_only");
-    verify(console).sendMessage("rune.players_only");
-    verify(console).sendMessage("fillchest.players_only");
+    assertEquals("open.players_only", Said.next(console));
+    assertEquals("gear.refresh.players_only", Said.next(console));
+    assertEquals("rune.players_only", Said.next(console));
+    assertEquals("fillchest.players_only", Said.next(console));
   }
 
   @Test
@@ -166,9 +172,9 @@ class CommandTest {
     var s = new ResonanceSession();
     sessions.put(token, s);
     run(player, "resonance", "get", "Mage");
-    assertEquals("resonance.admin.get_header", player.nextMessage());
-    assertEquals("resonance.admin.get_line", player.nextMessage());
-    assertEquals("resonance.admin.get_line", player.nextMessage());
+    assertEquals("resonance.admin.get_header", Said.next(player));
+    assertEquals("resonance.admin.get_line", Said.next(player));
+    assertEquals("resonance.admin.get_line", Said.next(player));
     expect("resonance.admin.usage", "resonance", "set", "Mage");
     expect("resonance.admin.invalid_amount", "resonance", "set", "Mage", "fire", "oops");
     for (String action : List.of("set", "add"))
@@ -199,7 +205,7 @@ class CommandTest {
     var console = mock(CommandSender.class);
     when(console.hasPermission(anyString())).thenReturn(true);
     run(console, "shrine", "fill");
-    verify(console).sendMessage("shrine.fill.players_only");
+    assertEquals("shrine.fill.players_only", Said.next(console));
     try (var service = mockStatic(ShrineChargeService.class)) {
       for (var result : ShrineChargeService.AdminStart.values()) {
         service.when(() -> ShrineChargeService.startAdmin(player, "fire", 5)).thenReturn(result);
@@ -219,7 +225,7 @@ class CommandTest {
     var console = mock(CommandSender.class);
     when(console.hasPermission(anyString())).thenReturn(true);
     run(console, "artifact", "create");
-    verify(console).sendMessage("artifact.create.players_only");
+    assertEquals("artifact.create.players_only", Said.next(console));
     expect("artifact.path.usage", "artifact", "path");
     expect("artifact.path.invalid", "artifact", "path", "");
     expect("artifact.path.spec", "artifact", "path", "magic.artifact");
@@ -233,7 +239,7 @@ class CommandTest {
     var console = mock(CommandSender.class);
     when(console.hasPermission(anyString())).thenReturn(true);
     run(console, "artifact", "setfill", "fire", "1");
-    verify(console).sendMessage("artifact.setfill.players_only");
+    assertEquals("artifact.setfill.players_only", Said.next(console));
     expect("artifact.setfill.no_item", "artifact", "setfill", "fire", "1");
     player.getInventory().setItemInMainHand(new ItemStack(Material.STONE));
     expect("artifact.setfill.no_id", "artifact", "setfill", "fire", "1");
@@ -255,8 +261,8 @@ class CommandTest {
     when(console.hasPermission(anyString())).thenReturn(true);
     run(console, "artifact", "setmuffle", "25");
     run(console, "artifact", "unmuffle");
-    verify(console).sendMessage("artifact.setmuffle.players_only");
-    verify(console).sendMessage("artifact.unmuffle.players_only");
+    assertEquals("artifact.setmuffle.players_only", Said.next(console));
+    assertEquals("artifact.unmuffle.players_only", Said.next(console));
 
     expect("artifact.setmuffle.no_item", "artifact", "setmuffle", "25");
     expect("artifact.unmuffle.no_item", "artifact", "unmuffle");
@@ -352,7 +358,7 @@ class CommandTest {
   void artifactRollAndGiveReportErrorsBuildItemsAndDropOverflow() {
     expect("artifact.give.usage", "artifact", "give");
     expect("artifact.give.unknown_player", "artifact", "give", "missing");
-    ArtifactRoll[] roll = {ArtifactRoll.error("test.error", "fire", "rare")};
+    ArtifactRoll[] roll = {ArtifactRoll.error("artifact.roll.empty_types", "fire", "rare")};
     ItemStack[] output = {null};
     try (var rolls =
             mockConstruction(
@@ -362,8 +368,8 @@ class CommandTest {
             mockConstruction(
                 ArtifactItemBuilder.class,
                 (m, c) -> when(m.build(any())).thenAnswer(i -> output[0]))) {
-      expect("test.error", "artifact", "roll", "fire", "rare");
-      expect("test.error", "artifact", "give", "Mage", "fire", "rare");
+      expect("artifact.roll.empty_types", "artifact", "roll", "fire", "rare");
+      expect("artifact.roll.empty_types", "artifact", "give", "Mage", "fire", "rare");
       roll[0] = ArtifactRoll.error(null);
       expect("artifact.roll.usage", "artifact", "roll");
       expect("artifact.roll.usage", "artifact", "give", "Mage");
@@ -377,14 +383,14 @@ class CommandTest {
       expect("artifact.give.failed", "artifact", "give", "Mage");
       output[0] = new ItemStack(Material.DIAMOND);
       run(player, "artifact", "give", "Mage");
-      assertEquals("artifact.roll.header", player.nextMessage());
-      assertEquals("artifact.roll.secondary", player.nextMessage());
-      assertEquals("artifact.give.ok", player.nextMessage());
+      assertEquals("artifact.roll.header", Said.next(player));
+      assertEquals("artifact.roll.secondary", Said.next(player));
+      assertEquals("artifact.give.ok", Said.next(player));
       assertTrue(player.getInventory().contains(Material.DIAMOND));
       ArtifactRarityRegistry.register(ArtifactGenerationTest.rarity("rare", 1, 0, 1));
       run(player, "artifact", "roll");
-      assertEquals("artifact.roll.header", player.nextMessage());
-      assertEquals("artifact.roll.secondary", player.nextMessage());
+      assertEquals("artifact.roll.header", Said.next(player));
+      assertEquals("artifact.roll.secondary", Said.next(player));
       for (int slot = 0; slot < player.getInventory().getSize(); slot++)
         player.getInventory().setItem(slot, new ItemStack(Material.STONE, 64));
       long before = player.getWorld().getEntitiesByClass(org.bukkit.entity.Item.class).size();

@@ -1,446 +1,336 @@
+# Every ordinary text Magic shows. The server's own file only needs the lines it changes.
+# Set a text to "" to stop sending it. Chest replacement warnings and receipts
+# and reload diagnostics always use chat and fall back to their bundled wording.
+#
+# <text> normal, <val> values, <accent> names and commands, <success>, <warning>, <error>.
+# <bar> is a separator and <bullet> a list mark. {name} is filled in by the plugin.
+#
+# Lines marked "Magic's own colours" work differently: they are plain text with {color:name} from gui.yml,
+# and an empty one shows the line from this file. Blood magic has its own file, menus theirs (gui.yml).
+
 reload:
-
-  success: "#55ff55[Magic] Configs reloaded."
-
-  failed: "#ff5555[Magic] Reload failed - check console."
+  success: "Configs reloaded."
+  failed: "<error>Reload failed - check console."
+  text_problems: "<warning>Some texts in messages.yml could not be used. Check the server log."
 
 cast_mode:
-
-  switched: "#55ff55Casting mode set to {mode}."
+  switched: "Casting mode set to <val>{mode}</val>."
 
 open:
-
-  players_only: "#ff5555Only players can open the Resonance GUI."
-
-  no_character: "#ff5555You need an active character to view resonance."
-
-  no_permission: "#ff5555You feel no resonance within you."
+  players_only: { text: "Only players can open the Resonance GUI.", sound: none }
+  no_character: "No character<bar><text>You need an active character to view resonance"
+  no_permission: { text: "You feel no resonance within you.", sound: none }
 
 admin:
-
-  no_permission: "#ff5555You do not have permission to use this command."
-
-  usage: "#aaaaaaUsage: /magic <player|resonance|equilibrium|castmode|gear|artifact|rune|weapon|reload|open|fillchest|shrine|refresh|blood>"
+  no_permission: { text: "You do not have permission to use this command.", sound: none }
+  usage: "Usage: <accent>/magic <player|resonance|equilibrium|castmode|gear|artifact|rune|weapon|reload|open|fillchest|shrine|refresh|blood></accent>"
 
 values:
-  save_failed: "#ff5555Could not save this Magic edit. The character values were restored; check console."
-  player_usage: "#aaaaaaUsage: /magic player <get|reset> <player> | /magic equilibrium <get|set|add|remove|reset> <player> [amount] | /magic castmode <get|set|reset> <player> [mode]"
-  item_usage: "#aaaaaaUsage: /magic artifact inspect | /magic artifact fill <get|set|add|remove|reset> <element|all> [amount] | /magic artifact <muffle|wear> <get|set|add|remove|reset> [amount] | /magic gear inspect | /magic gear <rift|durability> <get|set|add|remove|reset> [amount]"
-  players_only: "#ff5555This command edits the item in a player's main hand."
-  wrong_item: "#ff5555Hold an identified artifact or a Magic weapon, as appropriate. Spent husks cannot be edited."
-  single_item: "#ff5555Hold exactly one item before editing it."
-  invalid_amount: "#ff5555Use a finite amount. Removal needs a nonnegative magnitude; gear values need whole numbers within the integer range."
-  invalid_mode: "#ff5555Unknown casting mode. Use a mode from tab completion."
-  player: "#aaaaaa{player} (character {character}): equilibrium {equilibrium}, casting {mode}."
-  focus: "#aaaaaaFocus: {value} (managed with /focus)."
-  item_id: "#aaaaaaArtifact: {id}"
-  item: "#aaaaaa{field}: {value}"
-  fill: "#aaaaaa{element} aura: {value}/{max}"
-  no_durability: "#ff5555This weapon has no editable durability."
-  wear_disabled: "#ff5555Artifact wear is disabled in config."
+  save_failed: { text: "Could not save this edit. The character values were restored; check console.", sound: none }
+  player_usage: "Usage: <accent>/magic player <get|reset> <player></accent> <sep>|</sep> <accent>/magic equilibrium <get|set|add|remove|reset> <player> [amount]</accent> <sep>|</sep> <accent>/magic castmode <get|set|reset> <player> [mode]</accent>"
+  item_usage: "Usage: <accent>/magic artifact inspect</accent> <sep>|</sep> <accent>/magic artifact fill <get|set|add|remove|reset> <element|all> [amount]</accent> <sep>|</sep> <accent>/magic artifact <muffle|wear> <get|set|add|remove|reset> [amount]</accent> <sep>|</sep> <accent>/magic gear inspect</accent> <sep>|</sep> <accent>/magic gear <rift|durability> <get|set|add|remove|reset> [amount]</accent>"
+  players_only: { text: "This command edits the item in a player's main hand.", sound: none }
+  wrong_item: { text: "Hold an identified artifact or a crafted mage weapon, as appropriate. Spent husks cannot be edited.", sound: none }
+  single_item: { text: "Hold exactly one item before editing it.", sound: none }
+  invalid_amount: { text: "Use a finite amount. Removal needs a nonnegative magnitude; gear values need whole numbers within the integer range.", sound: none }
+  invalid_mode: { text: "Unknown casting mode. Use a mode from tab completion.", sound: none }
+  player: "<accent>{player}</accent> (character {character}): equilibrium <val>{equilibrium}</val>, casting <val>{mode}</val>."
+  focus: "Focus: <val>{value}</val> (managed with <accent>/focus</accent>)."
+  focus_unavailable: "unavailable"
+  item_id: "Artifact: <val>{id}"
+  item: "{field}: <val>{value}"
+  fill: "{element} aura: <val>{value}/{max}"
+  no_durability: { text: "This weapon has no editable durability.", sound: none }
+  wear_disabled: { text: "Artifact wear is disabled in config.", sound: none }
 
 rune:
+  usage: "Usage: <accent>/magic rune keybind <trigger></accent>"
+  players_only: { text: "Only players can rebind a held rune.", sound: none }
+  no_permission: { text: "You are not skilled enough to rebind runes.", sound: none }
+  not_a_rune: { text: "Hold a rune to rebind its abilities.", sound: none }
+  no_abilities: { text: "That rune has no abilities to rebind.", sound: none }
+  unknown_trigger: { text: "Unknown trigger.", sound: none }
+  failed: { text: "Could not rebind that rune.", sound: none }
+  success: "Rebound all abilities on this rune to <val>{trigger}</val>."
 
-  usage: "#aaaaaaUsage: /magic rune keybind <trigger>"
-
-  players_only: "#ff5555Only players can rebind a held rune."
-
-  no_permission: "#ff5555You are not skilled enough to rebind runes."
-
-  not_a_rune: "#ff5555Hold a rune to rebind its abilities."
-
-  no_abilities: "#ff5555That rune has no abilities to rebind."
-
-  unknown_trigger: "#ff5555Unknown trigger."
-
-  failed: "#ff5555Could not rebind that rune."
-
-  success: "#55ff55Rebound all abilities on this rune to {trigger}."
+weapon:
+  usage: "Usage: <accent>/magic weapon give <player> <staff|wand|sword> <element> <aura> <part> [part...]</accent>"
+  no_permission: { text: "You do not have permission to give mage weapons.", sound: none }
+  not_online: { text: "Player must be online.", sound: none }
+  unknown_archetype: { text: "Unknown weapon archetype.", sound: none }
+  unknown_element: { text: "Unknown or disabled attunement element.", sound: none }
+  invalid_aura: { text: "Aura must be a finite positive amount reaching an attunement band.", sound: none }
+  unknown_part: { text: "Unknown, disabled or incompatible part: <val>{part}", sound: none }
+  one_per_category: { text: "Only one part per category is allowed.", sound: none }
+  categories: { text: "Supply exactly these part categories: <val>{categories}", sound: none }
+  inventory_full: { text: "Recipient needs an empty inventory slot.", sound: none }
+  build_failed: { text: "Weapon could not be built; check its template and parts.", sound: none }
+  gave: "Gave completed <val>{type}</val> to <accent>{player}</accent>."
 
 fillchest:
-
-  usage: "#aaaaaaUsage: /magic fillchest <element|random|all>"
-
-  players_only: "#ff5555Only players can fill chests."
-
-  unknown: "#ff5555Unknown artifact element. Use a type id, random, or all."
-
-  armed: "#55ff55Right-click a chest within 30s to wipe it and fill artifacts."
-
-  done: "#55ff55Filled {count} chest slots."
-
-  expired: "#ff5555Fillchest click expired. Run the command again."
+  usage: "Usage: <accent>/magic fillchest <element|random|all></accent>"
+  players_only: { text: "Only players can fill chests.", sound: none }
+  unknown: { text: "Unknown artifact element. Use a type id, random, or all.", sound: none }
+  armed: "Right-click a chest within <val>30s</val> to wipe it and fill artifacts."
+  done: "Filled <val>{count}</val> chest slots."
+  expired: { text: "Fillchest click expired. Run the command again.", sound: none }
 
 cast:
-
   # Rift: the weapon fumbled. Mana and cooldown are already spent.
-  whiff: "§7*Whiff*"
-
-  whiff_sub: "#aaaaaa§oRift {rift}%"
-  
-  whiff_sub_staffs: "#aaaaaa§oToo many staffs"
+  whiff: "*Whiff*"
+  whiff_sub: "<italic>Rift <val>{rift}%"
+  whiff_sub_staffs: "<italic>Too many staffs"
 
   # Refusal: the weapon never started. Nothing is spent, and it is never a whiff.
-  refuse_title: "§7*Refused*"
-
-  refuse_sub: "#aaaaaa§oThis spell is beyond you"
-
-  refuse_sub_spell: "#aaaaaa§oThis spell is beyond you"
-
-  refuse_sub_weapon: "#aaaaaa§oThis weapon cannot carry that spell"
-
-  refuse_sub_foreign: "#aaaaaa§oThis weapon holds no {element}"
-
-  refuse_chat: "#aaaaaaThis spell needs {element} {need}. You carry {have}."
-
-  refuse_chat_spell: "#aaaaaaThis spell needs {element} {need}. You carry {have}."
-
-  refuse_chat_weapon: "#aaaaaaThe weapon holds {element} {have}. This spell needs {need}."
-
-  refuse_chat_foreign: "#aaaaaaThis weapon was never attuned to {element}. Apply a {element} charge at a station."
+  refuse_title: "*Refused*"
+  refuse_sub_spell: "<italic>This spell is beyond you"
+  refuse_sub_weapon: "<italic>This weapon cannot carry that spell"
+  refuse_sub_foreign: "<italic>This weapon holds no {element}"
+  refuse_chat_spell: "This spell needs {element} <val>{need}</val>. You carry <val>{have}</val>."
+  refuse_chat_weapon: "The weapon holds {element} <val>{have}</val>. This spell needs <val>{need}</val>."
+  refuse_chat_foreign: "This weapon was never attuned to {element}. Apply a {element} charge at a station."
 
   # Damaged: a config revision left the weapon holding runes it can no longer seat.
-  broken_title: "§7*Damaged*"
-
-  broken_sub: "#aaaaaa§oThis weapon will not answer"
-
-  broken_chat: "#ff5555This weapon is damaged. Right-click an empty station to reclaim its runes."
+  broken_title: "*Damaged*"
+  broken_sub: "<italic>This weapon will not answer"
+  broken_chat: "<error>This weapon is damaged. Right-click an empty station to reclaim its runes.</error>"
 
   # Worn out: the weapon is on its last point of durability. Nothing is spent until it is repaired.
-  worn_title: "§7*Worn out*"
-
-  worn_sub: "#aaaaaa§oThis weapon needs repair"
-
-  worn_chat: "#ff5555This weapon is worn out. Repair it with a Magical Repair Kit before casting again."
+  worn_title: "*Worn out*"
+  worn_sub: "<italic>This weapon needs repair"
+  worn_chat: "<error>This weapon is worn out. Repair it with a Magical Repair Kit before casting again.</error>"
 
 resonance:
-
   admin:
-
-    usage: "#aaaaaaUsage: /magic resonance get <player> #555555| #aaaaaa/magic resonance <set|add|remove> <player> <element|all> <amount> #555555| #aaaaaa/magic resonance reset <player> [element|all]"
-
-    no_character: "#ff5555{player} has no loaded character."
-
-    unknown_element: "#ff5555Unknown element. Use an element id or all."
-
-    invalid_amount: "#ff5555Amount must be a number."
-
-    get_header: "#aaaaaaResonance for {player} ({character})"
-
-    get_line: "#aaaaaa  {element} {value}/{max}"
-
-    set_ok: "#55ff55Set {player} {element} resonance (requested {value})."
-
-    add_ok: "#55ff55Added {delta} {element} resonance for {player}."
-
-    reset_ok: "#55ff55Reset {player} {element} resonance."
-
-    locked: "#ff5555{player} lacks {permission} ({element})."
-
-    locked_skipped: "#ff5555Skipped locked elements for {player}: {elements}"
+    usage: "Usage: <accent>/magic resonance get <player></accent> <sep>|</sep> <accent>/magic resonance <set|add|remove> <player> <element|all> <amount></accent> <sep>|</sep> <accent>/magic resonance reset <player> [element|all]</accent>"
+    no_character: { text: "<val>{player}</val> has no loaded character.", sound: none }
+    unknown_element: { text: "Unknown element. Use an element id or all.", sound: none }
+    invalid_amount: { text: "Amount must be a number.", sound: none }
+    get_header: "<header>Resonance for {player}</header> ({character})"
+    get_line: "<bullet>{element} <val>{value}/{max}"
+    set_ok: "Set <accent>{player}</accent> {element} resonance (requested <val>{value}</val>)."
+    add_ok: "Added <val>{delta}</val> {element} resonance for <accent>{player}</accent>."
+    reset_ok: "Reset <accent>{player}</accent> {element} resonance."
 
 artifact:
-
   husk:
-
+    # The name and lore of a spent artifact. Magic's own colours.
     name: "#8a8a8aSpent {name}"
-
     lore: "#8a8a8a§oIts aura is spent. Only a recycler has a use for it now."
 
-  usage: "#aaaaaaUsage: /magic artifact roll #555555| #aaaaaa/magic artifact give #555555| #aaaaaa/magic artifact create #555555| #aaaaaa/magic artifact path #555555| #aaaaaa/magic artifact setfill #555555| #aaaaaa/magic artifact setmuffle #555555| #aaaaaa/magic artifact unmuffle"
+  usage: "Usage: <accent>/magic artifact roll</accent> <sep>|</sep> <accent>/magic artifact give</accent> <sep>|</sep> <accent>/magic artifact create</accent> <sep>|</sep> <accent>/magic artifact path</accent> <sep>|</sep> <accent>/magic artifact setfill</accent> <sep>|</sep> <accent>/magic artifact setmuffle</accent> <sep>|</sep> <accent>/magic artifact unmuffle</accent>"
 
   path:
-
-    usage: "#aaaaaaUsage: /magic artifact path <magic.artifact|magic.(...)>"
-
-    invalid: "#ff5555Could not parse that artifact path. Check console."
-
-    spec: "#aaaaaaPath spec: primary {primary} rarity {rarity} extras {extras}"
+    usage: "Usage: <accent>/magic artifact path <magic.artifact|magic.(...)></accent>"
+    invalid: { text: "Could not parse that artifact path. Check console.", sound: none }
+    spec: "Path spec: primary <val>{primary}</val> rarity <val>{rarity}</val> extras <val>{extras}"
 
   roll:
-
-    usage: "#aaaaaaUsage: /magic artifact roll [element|random] [rarity|roll]"
-
-    unknown_element: "#ff5555Unknown artifact element."
-
-    unknown_rarity: "#ff5555Unknown artifact rarity."
-
-    empty_types: "#ff5555No artifact types are loaded."
-
-    empty_rarities: "#ff5555No artifact rarities are loaded."
-
-    no_bracket: "#ff5555{element} has no {rarity} bracket."
-
-    disabled: "#ff5555{element} artifacts are disabled."
-
-    header: "{color}{rarity}#aaaaaa {element} cap {cap}"
-
-    secondary: "#555555  {element} cap {cap}"
+    usage: "Usage: <accent>/magic artifact roll [element|random] [rarity|roll]</accent>"
+    unknown_element: { text: "Unknown artifact element.", sound: none }
+    unknown_rarity: { text: "Unknown artifact rarity.", sound: none }
+    empty_types: { text: "No artifact types are loaded.", sound: none }
+    empty_rarities: { text: "No artifact rarities are loaded.", sound: none }
+    no_bracket: { text: "<val>{element}</val> has no <val>{rarity}</val> bracket.", sound: none }
+    disabled: { text: "<val>{element}</val> artifacts are disabled.", sound: none }
+    header: "{rarity} {element} cap <val>{cap}"
+    secondary: "<bullet>{element} cap <val>{cap}"
 
   give:
-
-    usage: "#aaaaaaUsage: /magic artifact give <player> [element|random] [rarity|roll]"
-
-    unknown_player: "#ff5555Player {player} is not online."
-
-    failed: "#ff5555Could not build that artifact. Check the template path."
-
-    ok: "#55ff55Gave artifact to {player}."
+    usage: "Usage: <accent>/magic artifact give <player> [element|random] [rarity|roll]</accent>"
+    unknown_player: { text: "Player <val>{player}</val> is not online.", sound: none }
+    failed: { text: "Could not build that artifact. Check the template path.", sound: none }
+    ok: "Gave artifact to <accent>{player}</accent>."
 
   sealed:
-
+    # Magic's own colours.
     opened: "#c9a0ffThe seal breaks, and an artifact is yours."
-
-    failed: "#ff5555The seal will not break. Nothing was used; please tell staff."
+    failed: { text: "The seal will not break. Nothing was used; please tell staff.", sound: none }
 
   create:
-
-    usage: "#aaaaaaUsage: /magic artifact create"
-
-    players_only: "#ff5555Only players can open the artifact editor."
-
-    need_primary: "#ff5555Set a primary element before confirming."
-
-    failed: "#ff5555Could not build that artifact. Check the template path."
-
-    ok: "#55ff55Gave artifact to {player}."
+    usage: "Usage: <accent>/magic artifact create</accent>"
+    players_only: { text: "Only players can open the artifact editor.", sound: none }
+    need_primary: { text: "Set a primary element before confirming.", sound: none }
+    failed: { text: "Could not build that artifact. Check the template path.", sound: none }
+    ok: "Gave artifact to <accent>{player}</accent>."
 
   setfill:
-
-    usage: "#aaaaaaUsage: /magic artifact setfill <element> <amount>"
-
-    players_only: "#ff5555Only players can set artifact fill."
-
-    no_item: "#ff5555Hold an artifact in your main hand."
-
-    no_id: "#ff5555That item has no artifact id."
-
-    unknown_element: "#ff5555Unknown artifact element."
-
-    no_cap: "#ff5555That artifact has no cap for {element}."
-
-    invalid_amount: "#ff5555Fill amount must be a number."
-
-    ok: "#55ff55Set {element} fill to {fill}."
+    usage: "Usage: <accent>/magic artifact setfill <element> <amount></accent>"
+    players_only: { text: "Only players can set artifact fill.", sound: none }
+    no_item: { text: "Hold an artifact in your main hand.", sound: none }
+    no_id: { text: "That item has no artifact id.", sound: none }
+    unknown_element: { text: "Unknown artifact element.", sound: none }
+    no_cap: { text: "That artifact has no cap for <val>{element}</val>.", sound: none }
+    invalid_amount: { text: "Fill amount must be a number.", sound: none }
+    ok: "Set {element} fill to <val>{fill}</val>."
 
   setmuffle:
-
-    usage: "#aaaaaaUsage: /magic artifact setmuffle <percent 0-100>"
-
-    players_only: "#ff5555Only players can set artifact muffle."
-
-    no_item: "#ff5555Hold an artifact in your main hand."
-
-    no_id: "#ff5555That item has no artifact id."
-
-    invalid_amount: "#ff5555Muffle must be a number from 0 to 100."
-
-    ok: "#55ff55Set artifact muffle to {muffle}%."
+    usage: "Usage: <accent>/magic artifact setmuffle <percent 0-100></accent>"
+    players_only: { text: "Only players can set artifact muffle.", sound: none }
+    no_item: { text: "Hold an artifact in your main hand.", sound: none }
+    no_id: { text: "That item has no artifact id.", sound: none }
+    invalid_amount: { text: "Muffle must be a number from 0 to 100.", sound: none }
+    ok: "Set artifact muffle to <val>{muffle}%</val>."
 
   unmuffle:
-
-    usage: "#aaaaaaUsage: /magic artifact unmuffle"
-
-    players_only: "#ff5555Only players can unmuffle artifacts."
-
-    no_item: "#ff5555Hold an artifact in your main hand."
-
-    no_id: "#ff5555That item has no artifact id."
-
-    ok: "#55ff55Cleared artifact muffle ({muffle}%)."
+    usage: "Usage: <accent>/magic artifact unmuffle</accent>"
+    players_only: { text: "Only players can unmuffle artifacts.", sound: none }
+    no_item: { text: "Hold an artifact in your main hand.", sound: none }
+    no_id: { text: "That item has no artifact id.", sound: none }
+    ok: "Cleared artifact muffle (<val>{muffle}%</val>)."
 
 meditation:
-
-  no_artifacts: "#aaaaaa§oCan't meditate here, no artifacts"
-
-  nothing: "#aaaaaa§oNothing to gain from meditating here"
-
-  complete: "#aaaaaa§oMeditation complete at this site"
-
-  tired: "#aaaaaa§oYou are too tired to meditate now"
-
-  stop: "#aaaaaa§oYou stop meditating"
-
-  crumbled: "#aaaaaa§o{artifact} crumbles, its aura spent"
+  no_artifacts: "<italic>Can't meditate here, no artifacts"
+  nothing: "<italic>Nothing to gain from meditating here"
+  complete: "<italic>Meditation complete at this site"
+  tired: "<italic>You are too tired to meditate now"
+  stop: "<italic>You stop meditating"
+  crumbled: "<italic>{artifact} crumbles, its aura spent"
+  # Stands in for the name of an artifact that has none.
+  unnamed_artifact: "An artifact"
+  # While Surge grips a meditating mage, and when it lets go. Magic's own colours.
+  focus_lost: "{color:corruption}§oYou lose focus, anger grips you"
+  focus_regained: "{color:mode_flow}§oYou regain focus"
 
 charge:
-
   imprint:
-
-    done: "#aaaaaa§oThe charge takes on the shrine's elements"
-
-    no_elements: "#aaaaaa§oThis shrine holds nothing for the charge"
+    done: "<italic>The charge takes on the shrine's elements"
+    no_elements: "<italic>This shrine holds nothing for the charge"
 
 shrine:
-
-  full: "#aaaaaa§oThere is no aura to be gathered from this shrine"
-
+  full: "<italic>There is no aura to be gathered from this shrine"
   fill:
-
-    usage: "#aaaaaaUsage: /magic shrine fill <element> <amount>"
-
-    players_only: "#ff5555Only players can fill a shrine."
-
-    unknown_element: "#ff5555Unknown artifact element."
-
-    invalid_amount: "#ff5555Fill amount must be a number greater than 0."
-
-    no_pedestal: "#ff5555No pedestal shrine is in range."
-
-    no_artifact: "#ff5555That shrine has no artifact on it."
-
-    no_cap: "#ff5555That artifact has no cap for {element}."
-
-    already_full: "#ff5555That artifact already has {element} at or above {amount}."
-
-    started: "#55ff55Filling {element} toward {amount}."
+    usage: "Usage: <accent>/magic shrine fill <element> <amount></accent>"
+    players_only: { text: "Only players can fill a shrine.", sound: none }
+    unknown_element: { text: "Unknown artifact element.", sound: none }
+    invalid_amount: { text: "Fill amount must be a number greater than 0.", sound: none }
+    no_pedestal: { text: "No pedestal shrine is in range.", sound: none }
+    no_artifact: { text: "That shrine has no artifact on it.", sound: none }
+    no_cap: { text: "That artifact has no cap for <val>{element}</val>.", sound: none }
+    already_full: { text: "That artifact already has <val>{element}</val> at or above <val>{amount}</val>.", sound: none }
+    started: "Filling {element} toward <val>{amount}</val>."
 
 sacrifice:
-
-  dread: "#aaaaaa§oYou are filled with dread"
-
-  near: "#aaaaaa§oThe end feels near"
-
-  subside: "#aaaaaa§oThe feeling subsides"
-
+  dread: "<italic>You are filled with dread"
+  near: "<italic>The end feels near"
+  subside: "<italic>The feeling subsides"
   place:
-    ready: "#aaaaaa§oThe shrine awaits your offering"
-    weak: "#aaaaaa§oThe shrine is too weak"
-
+    ready: "<italic>The shrine awaits your offering"
+    weak: "<italic>The shrine is too weak"
   fail:
-    no_dagger: "#aaaaaa§oYou need the sacrificial dagger in hand"
-    no_target: "#aaaaaa§oNo offering is in reach"
-    no_score: "#aaaaaa§oNothing here reacts to those words"
-    min_score: "#aaaaaa§oThe shrine is too weak to hear you"
-    active: "#aaaaaa§oA rite is already underway"
-    full: "#aaaaaa§oThat vessel can hold no more"
-    no_character: "#aaaaaa§oYou need an active character to perform a rite"
-    victim_no_character: "#aaaaaa§oThat offering has no active character"
+    no_dagger: "No dagger<bar><text>You need the sacrificial dagger in hand"
+    no_target: "No offering<bar><text>None is in reach"
+    no_score: "<italic>Nothing here reacts to those words"
+    min_score: "<italic>The shrine is too weak to hear you"
+    active: "Not now<bar><text>A rite is already underway"
+    full: "<italic>That vessel can hold no more"
+    no_character: "No character<bar><text>You need an active character to perform a rite"
+    victim_no_character: { text: "That offering has no active character.", sound: none }
 
 gear:
-
   station:
-
-    occupied: "#aaaaaa§oThis station already holds a weapon"
-
-    empty: "#aaaaaa§oThere is nothing on this station"
-
-    gone: "#ff5555That station is no longer there."
-
-    rested: "#aaaaaa§oThe weapon settles onto the station"
-
-    not_craftable: "#aaaaaa§oThis station cannot shape that weapon"
+    occupied: "Occupied<bar><text>This station already holds a weapon"
+    empty: "Empty<bar><text>There is nothing on this station"
+    gone: { text: "That station is no longer there.", sound: none }
+    rested: "<italic>The weapon settles onto the station"
+    not_craftable: { text: "This station cannot shape that weapon.", sound: none }
 
   craft:
-
-    lacking: "#ff5555You lack the materials for those parts."
-
-    invalid: "#ff5555That combination cannot be prepared."
-
-    prepared: "#aaaaaa§oThe weapon rests on the station"
-
-    bypassed: "#ffaa00Materials were bypassed due to staff."
+    lacking: { text: "You lack the materials for those parts.", sound: none }
+    invalid: { text: "That combination cannot be prepared.", sound: none }
+    prepared: "<italic>The weapon rests on the station"
+    bypassed: "Materials were bypassed because you are staff."
 
   charge:
-
-    not_charge: "#ff5555That is not an enchanted charge."
-
-    blank: "#aaaaaa§oThe charge holds no aura yet"
-
-    no_character: "#ff5555You need an active character to charge a weapon."
-
-    warn: "#ff5555This charge is beyond your resonance:"
-
-    warn_line: "#aaaaaa{element}: need {need}, you have {have}"
-
-    warn_again: "#aaaaaaRight-click again to commit anyway"
-
-    applied: "#aaaaaa§oThe charge breaks open above the station"
+    not_charge: "Not a charge<bar><text>Use an enchanted charge here"
+    blank: "Empty charge<bar><text>It holds no aura yet"
+    no_character: "No character<bar><text>You need an active character to charge a weapon"
+    warn: "This charge is beyond your resonance:"
+    warn_line: "<bullet>{element}: need <val>{need}</val>, you have <val>{have}"
+    warn_again: "Right-click again to commit anyway"
+    applied: "<italic>The charge breaks open above the station"
 
   orbs:
+    start: "Strike the pale orbs. You need <val>{target}</val>. The rust ones tear the weapon."
+    # Above the hotbar while the orbs are out.
+    progress: "<val>{hits}/{target}</val> caught<bar><error>{rift} rift</error><bar><val>{seconds}s"
+    complete: "<italic>The weapon settles at <val>{band}</val>, holding <val>{percent}%</val> of the charge"
+    failed: "<error>The charge scatters. Nothing takes hold."
+    busy: "Busy<bar><text>This station is already mid-attunement"
 
-    start: "#aaaaaaStrike the pale orbs. You need {target}. The rust ones tear the weapon"
-
-    progress: "#aaaaaa{hits}/{target} caught  #ff5555{rift} rift  #aaaaaa{seconds}s"
-
-    complete: "#aaaaaa§oThe weapon settles at {band}, holding {percent}% of the charge"
-
-    failed: "#ff5555The charge scatters. Nothing takes hold."
-
-    rift: "#ff5555The weapon is left with {rift}% rift."
-
+    # What the weapon holds after a charge. Magic's own colours.
     summary_title: "{color:label_accent}Imbued resonance"
-
     summary_line_prefix: "{color:label_muted}  "
-
     summary_unattuned: "{color:label_muted}None yet"
-
     summary_rift: "{color:corruption}Rift {color:label_muted}{rift}%"
-
     summary_hint_resonance: "{color:label_muted}Apply another enchanted charge to raise resonance on this weapon."
-
     summary_hint_resonance_and_clean: "{color:label_muted}Apply another enchanted charge to raise resonance or clean rift from this weapon."
 
-    busy: "#aaaaaa§oThis station is already mid-attunement"
-
   eject:
-
-    unattuned: "#aaaaaa§oThe weapon is inert. Shift-left-click the station to take the materials back"
+    unattuned: { text: "The weapon is inert. Shift-left-click the station to take the materials back.", sound: none }
 
   abort:
-
-    done: "#aaaaaa§oThe craft comes apart. The charge, if any, is spent"
-
-    returned: "#aaaaaa§oThe attunement breaks off. The weapon comes back to you"
-
-    not_yours: "#ff5555Only the one who prepared this craft can take it apart."
+    done: "<italic>The craft comes apart. The charge, if any, is spent"
+    returned: "<italic>The attunement breaks off. The weapon comes back to you"
+    not_yours: { text: "Only the one who prepared this craft can take it apart.", sound: none }
 
   # Sneak-right-click an empty station with an attuned weapon to wipe its attunement.
   # The fee is gear.reattune.cost_fraction of the weapon's part costs (config.yml).
   reattune:
-
-    warn: "#ff5555Re-attuning wipes this weapon's attunement and Rift once a charge takes hold. It costs:"
-
-    free: "#aaaaaaNo materials"
-
-    confirm: "#aaaaaaSneak-right-click again to commit"
-
-    lacking: "#ff5555You lack the materials to re-attune this weapon."
-
-    placed: "#aaaaaa§oThe weapon rests on the station, waiting to be attuned anew"
-
-    locked: "#aaaaaa§oThe weapon waits to be attuned anew. Its owner can shift-left-click the station to take it and the materials back"
-
-    kept: "#aaaaaaThe old attunement holds. Apply another charge to attune the weapon anew."
-
-    done: "#aaaaaa§oThe old attunement is gone"
-
-    returned: "#aaaaaa§oThe re-attunement breaks off. The weapon and the materials go back to its owner"
-
-    not_yours: "#ff5555Only the weapon's owner can attune it anew or take it back."
-
-    held: "#ff5555The materials for this re-attunement cannot be returned. Ask staff to take it apart."
+    warn: "Re-attuning wipes this weapon's attunement and Rift once a charge takes hold. It costs:"
+    free: "<bullet>No materials"
+    confirm: "Sneak-right-click again to commit"
+    lacking: { text: "You lack the materials to re-attune this weapon.", sound: none }
+    placed: "<italic>The weapon rests on the station, waiting to be attuned anew"
+    locked: { text: "The weapon waits to be attuned anew. Its owner can shift-left-click the station to take it and the materials back.", sound: none }
+    kept: "The old attunement holds. Apply another charge to attune the weapon anew."
+    done: "<italic>The old attunement is gone"
+    returned: "<italic>The re-attunement breaks off. The weapon and the materials go back to its owner"
+    not_yours: { text: "Only the weapon's owner can attune it anew or take it back.", sound: none }
+    held: { text: "The materials for this re-attunement cannot be returned. Ask staff to take it apart.", sound: none }
 
   broken:
-
-    charge: "#ff5555This weapon is damaged. Reclaim its runes before charging it again."
+    charge: { text: "This weapon is damaged. Reclaim its runes before charging it again.", sound: none }
 
   reclaim:
-
-    none: "#aaaaaa§oThe weapon holds no loose runes"
-
-    done: "#aaaaaa§oYou work {count} loose rune(s) free of the weapon"
-
-    still_broken: "#ff5555The weapon is still missing parts: {missing}. Ask staff to restore them."
-
-    repaired: "#aaaaaa§oThe weapon holds together again"
+    none: "<italic>The weapon holds no loose runes"
+    done: "<italic>You work <val>{count}</val> loose rune(s) free of the weapon"
+    still_broken: { text: "The weapon is still missing parts: <val>{missing}</val>. Ask staff to restore them.", sound: none }
+    repaired: "<italic>The weapon holds together again"
 
   refresh:
+    players_only: { text: "Only players can refresh a weapon.", sound: none }
+    not_gear: { text: "Hold a crafted mage weapon in your main hand.", sound: none }
+    failed: { text: "Could not refresh that weapon. Check console.", sound: none }
+    ok: "Weapon refreshed against the live gear config."
 
-    players_only: "#ff5555Only players can refresh a weapon."
-
-    not_gear: "#ff5555Hold a crafted mage weapon in your main hand."
-
-    failed: "#ff5555Could not refresh that weapon. Check console."
-
-    ok: "#55ff55Weapon refreshed against the live gear config."
+# The menus where a mage weapon is put together.
+menu:
+  title:
+    assembly: "Mage Assembly"
+    archetype: "Select Archetype"
+    part: "Select {part}"
+  archetype: "<accent>{type}"
+  current_archetype: "Archetype: <accent>{type}"
+  melee: "<muted>Melee weapon"
+  no_part: "<error>No part"
+  # These follow the shared words "Click to".
+  click:
+    choose: "choose"
+    change: "change"
+    select: "select"
+    prepare: "prepare on the station"
+  sockets: "<header>Sockets"
+  part_socket: "<sep>-</sep> {socket} <val>x{count}"
+  socket: "<sep>-</sep> <val>{socket}"
+  no_sockets: "<muted>No rune sockets"
+  clamped: "<muted>Clamped to {max} (was {raw})"
+  tier: "<accent>Tier {tier}"
+  unavailable: "<error>Weapons cannot be made right now"
+  cannot_craft: "<error>Cannot craft"
+  unknown_archetype: "<error>Unknown archetype"
+  missing_parts: "<error>Missing parts"
+  missing_template: "<error>Missing template: {template}"
+  materials: "<header>Input:"
+  # Also used for the cost of attuning a weapon anew.
+  material: "<sep>-</sep> <val>{item}</val> <accent>{amount}"

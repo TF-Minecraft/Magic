@@ -15,7 +15,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 import net.tfminecraft.magic.ArtifactCreateCache;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.config.ArtifactRarityDef;
 import net.tfminecraft.magic.artifact.config.ArtifactRarityRegistry;
 import net.tfminecraft.magic.artifact.create.ArtifactCreateSession;
@@ -124,19 +124,19 @@ public final class ArtifactCreateGuiManager implements Listener {
         session.ensurePreviewLock(builder);
         ArtifactRoll roll = session.toRoll();
         if (roll == null) {
-            player.sendMessage(Messages.get("artifact.create.need_primary"));
+            Texts.error(player, "artifact.create.need_primary");
             return;
         }
         ItemStack built = builder.build(
                 roll, session.getPreviewBaseName(), session.getPreviewModelPath(), true);
         if (built == null || built.getType().isAir()) {
-            player.sendMessage(Messages.get("artifact.create.failed"));
+            Texts.error(player, "artifact.create.failed");
             return;
         }
         ItemStack stack = built.clone();
         stack.setAmount(1);
         giveOrDrop(player, stack);
-        player.sendMessage(Messages.get("artifact.create.ok", "player", player.getName()));
+        Texts.staff(player, "artifact.create.ok", "player", player.getName());
         player.closeInventory();
     }
 

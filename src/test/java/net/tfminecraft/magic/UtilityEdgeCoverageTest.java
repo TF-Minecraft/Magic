@@ -75,14 +75,14 @@ class UtilityEdgeCoverageTest {
       libs.when(TLibs::getItemAPI).thenReturn(api);
       when(api.getCreator().getItemFromPath("missing")).thenReturn(null);
       assertEquals(
-          List.of("§7- §fmissing §e1"), CostFormatter.getCostsFormatted(Map.of("missing", 1)));
+          List.of("- missing 1"), costs(Map.of("missing", 1)));
       when(api.getCreator().getItemFromPath("air")).thenReturn(new ItemStack(Material.AIR));
-      assertEquals(List.of("§7- §fair §e1"), CostFormatter.getCostsFormatted(Map.of("air", 1)));
+      assertEquals(List.of("- air 1"), costs(Map.of("air", 1)));
       when(api.getCreator().getItemFromPath("stone")).thenReturn(stone);
       formatter.when(() -> StringFormatter.getName(stone)).thenReturn(null, " ", "Stone");
-      assertEquals(List.of("§7- §fstone §e2"), CostFormatter.getCostsFormatted(Map.of("stone", 2)));
-      assertEquals(List.of("§7- §fstone §e2"), CostFormatter.getCostsFormatted(Map.of("stone", 2)));
-      assertEquals(List.of("§7- §fStone §e2"), CostFormatter.getCostsFormatted(Map.of("stone", 2)));
+      assertEquals(List.of("- stone 2"), costs(Map.of("stone", 2)));
+      assertEquals(List.of("- stone 2"), costs(Map.of("stone", 2)));
+      assertEquals(List.of("- Stone 2"), costs(Map.of("stone", 2)));
     }
   }
 
@@ -123,5 +123,9 @@ class UtilityEdgeCoverageTest {
     assertEquals("0", MagicNumbers.format(-0.0));
     assertEquals("0", MagicNumbers.format(-0.001));
     assertTrue(SpellModifiers.alignment(new ItemStack(Material.STICK), "missing").isZero());
+  }
+
+  static List<String> costs(Map<String, Integer> costs) {
+    return CostFormatter.lines(costs).stream().map(net.tfminecraft.tlibs.feedback.Message::plain).toList();
   }
 }

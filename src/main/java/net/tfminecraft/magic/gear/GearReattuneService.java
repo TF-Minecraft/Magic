@@ -11,7 +11,8 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
+import net.tfminecraft.tlibs.feedback.Message;
 import net.tfminecraft.magic.gear.ownership.GearEffects;
 import net.tfminecraft.magic.gear.ownership.GearIdentity;
 import net.tfminecraft.magic.gear.ownership.GearItems;
@@ -52,15 +53,15 @@ public final class GearReattuneService {
         if (confirm == null || System.currentTimeMillis() > confirm.expiresAt() || !confirm.stationKey().equals(stationKey)
                 || !confirm.token().equals(token) || !confirm.itemHash().equals(itemHash)) {
             CONFIRMS.put(player.getUniqueId(), new Confirm(stationKey, token, itemHash, System.currentTimeMillis() + GearCache.confirmMillis));
-            player.sendMessage(Messages.get("gear.reattune.warn"));
-            List<String> lines = CostFormatter.getCostsFormatted(fee);
+            Texts.warning(player, "gear.reattune.warn");
+            List<Message> lines = CostFormatter.lines(fee);
             if (lines.isEmpty()) {
-                player.sendMessage(Messages.get("gear.reattune.free"));
+                Texts.info(player, "gear.reattune.free");
             }
-            for (String line : lines) {
-                player.sendMessage(line);
+            for (Message line : lines) {
+                line.send(player);
             }
-            player.sendMessage(Messages.get("gear.reattune.confirm"));
+            Texts.confirm(player, "gear.reattune.confirm");
             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.8f);
             return;
         }
@@ -68,7 +69,7 @@ public final class GearReattuneService {
         ItemStack[] after = GearCosts.plan(player, fee);
         int slot = player.getInventory().getHeldItemSlot();
         if (after == null || after[slot] == null || !Arrays.equals(GearItems.bytes(hand), GearItems.bytes(after[slot]))) {
-            player.sendMessage(Messages.get("gear.reattune.lacking"));
+            Texts.error(player, "gear.reattune.lacking");
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -76,9 +77,9 @@ public final class GearReattuneService {
         ItemStack placed = hand.clone();
         placed.setAmount(1);
         if (GearEffects.deposit(player, token, station, placed, fee, true, true, after, before) == null) return;
-        player.sendMessage(Messages.get("gear.reattune.placed"));
+        Texts.info(player, "gear.reattune.placed");
         if (bypass) {
-            player.sendMessage(Messages.get("gear.craft.bypassed"));
+            Texts.staff(player, "gear.craft.bypassed");
         }
         player.playSound(station, Sound.BLOCK_ANVIL_USE, 1f, 1.2f);
     }

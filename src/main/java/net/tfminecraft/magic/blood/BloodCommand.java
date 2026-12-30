@@ -8,11 +8,13 @@ import java.util.stream.Stream;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.Characters;
 
@@ -26,7 +28,7 @@ public final class BloodCommand {
             "list", "info", "stage", "path", "give", "whisper", "voice", "target", "bonds", "altar", "pool", "reset");
     private static final List<String> TARGET_ACTIONS = List.of("list", "reroll", "set", "skip");
     private static final String ARTEFACTS = "artefacts";
-    private static final List<String> ALTAR_ACTIONS = List.of("info", "tp", "refresh", "purify");
+    private static final List<String> ALTAR_ACTIONS = List.of("info", "tp", "refresh", "rebuild", "purify");
 
     private BloodCommand() {}
 
@@ -61,12 +63,12 @@ public final class BloodCommand {
         }
         Player player = Bukkit.getPlayerExact(args[2]);
         if (player == null) {
-            sender.sendMessage(Messages.get("artifact.give.unknown_player", "player", args[2]));
+            Texts.error(sender, "artifact.give.unknown_player", "player", args[2]);
             return;
         }
         String character = AltarService.currentCharacter(player);
         if (character == null) {
-            sender.sendMessage(Messages.get("resonance.admin.no_character", "player", player.getName()));
+            Texts.error(sender, "resonance.admin.no_character", "player", player.getName());
             return;
         }
         action.run(player, character);
@@ -131,7 +133,7 @@ public final class BloodCommand {
                 try {
                     record.setPool(Math.min(PoolConfig.capacity(), Double.parseDouble(args[3])));
                 } catch (NumberFormatException ex) {
-                    sender.sendMessage(Messages.get("values.invalid_amount"));
+                    Texts.error(sender, "values.invalid_amount");
                     return;
                 }
                 saved(sender, record);
@@ -216,7 +218,7 @@ public final class BloodCommand {
         try {
             amount = Double.parseDouble(raw);
         } catch (NumberFormatException ex) {
-            sender.sendMessage(Messages.get("values.invalid_amount"));
+            Texts.error(sender, "values.invalid_amount");
             return;
         }
         boolean woke = WhisperService.addTo(character, player.getUniqueId().toString(), amount, player);
@@ -305,7 +307,8 @@ public final class BloodCommand {
     }
 
     private static void altar(CommandSender sender, String[] args) {
-        if (args.length != 4 || !ALTAR_ACTIONS.contains(args[2].toLowerCase(Locale.ROOT))) {
+        boolean styled = args.length == 5 && args[2].equalsIgnoreCase("rebuild") && RoomTemplate.find(args[4]) != null;
+        if (args.length != 4 && !styled || !ALTAR_ACTIONS.contains(args[2].toLowerCase(Locale.ROOT))) {
             sender.sendMessage(Messages.get("blood.admin.usage"));
             return;
         }
@@ -324,6 +327,7 @@ public final class BloodCommand {
                     "character", altar.getOwnerCharacter(), "where", altar.blockKey(),
                     "level", String.valueOf(altar.getLevel())));
             case "tp" -> teleport(sender, altar);
+            case "rebuild" -> rebuild(sender, altar, styled ? args[4] : altar.getStyle());
             case "refresh" -> {
                 AltarService.refresh(altar);
                 sender.sendMessage(Messages.get("blood.admin.altar_refreshed", "level", String.valueOf(altar.getLevel())));
@@ -332,6 +336,21 @@ public final class BloodCommand {
                 AltarService.purify(altar, "purified by " + sender.getName());
                 sender.sendMessage(Messages.get("blood.admin.altar_purified", "where", altar.blockKey()));
             }
+        }
+    }
+
+    private static void rebuild(CommandSender sender, BloodAltar altar, String style) {
+        AltarRoom.Plan room = AltarService.rebuild(altar, RoomTemplate.style(style));
+        if (room == null) {
+            sender.sendMessage(Messages.get("blood.admin.rebuild_unavailable"));
+        } else if (room.verdict() == AltarRoom.Verdict.OK) {
+            sender.sendMessage(Messages.get("blood.admin.altar_rebuilt", "where", altar.blockKey()));
+        } else {
+            Block cause = room.cause();
+            sender.sendMessage(Messages.get("blood.admin.rebuild_refused",
+                    "reason", room.verdict().name().toLowerCase(Locale.ROOT),
+                    "block", cause.getType().name().toLowerCase(Locale.ROOT),
+                    "where", cause.getX() + " " + cause.getY() + " " + cause.getZ()));
         }
     }
 
@@ -346,7 +365,7 @@ public final class BloodCommand {
 
     private static void saved(CommandSender sender, BloodRecord record) {
         if (!BloodRecords.save(record)) {
-            sender.sendMessage(Messages.get("values.save_failed"));
+            Texts.error(sender, "values.save_failed");
         }
     }
 
@@ -374,7 +393,7 @@ public final class BloodCommand {
                 default -> List.of();
             };
         }
-        return List.of();
+        return args.length == 5 && sub.equals("altar") && args[2].equalsIgnoreCase("rebuild") ? RoomTemplate.keys() : List.of();
     }
 
     private static List<String> onlineNames() {

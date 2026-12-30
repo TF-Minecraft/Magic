@@ -17,6 +17,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class TickAndMessagesTest {
   @TempDir Path temp;
   ServerMock server;
@@ -130,11 +131,23 @@ class TickAndMessagesTest {
     Files.writeString(file, "live: 'Hello {name}'\nfallback: ''\n");
     Messages.load(file.toFile());
     assertEquals("Hello Alice", Messages.get("live", "name", "Alice"));
+    Path module = temp.resolve("module.yml");
+    Files.writeString(module, "live: Overlay\n");
+    Messages.overlay(module.toFile(), "module.yml");
+    assertEquals("Overlay", Messages.get("live"));
+    Files.writeString(file, "live: [");
+    Messages.load(file.toFile());
+    assertEquals("Hello Alice", Messages.get("live", "name", "Alice"));
     assertEquals("Hello ", Messages.get("live", "name", null, "ignored"));
     assertEquals("Bundled Alex", Messages.get("fallback", "name", "Alex"));
     assertEquals("blank", Messages.get("blank"));
     assertEquals("missing", Messages.get("missing"));
-    Messages.load(temp.resolve("missing").toFile());
+    Path other = temp.resolve("other.yml");
+    Files.writeString(other, "live: [");
+    Messages.load(other.toFile());
+    assertEquals("Bundled", Messages.get("live"));
+    Files.delete(file);
+    Messages.load(file.toFile());
     assertEquals("Bundled", Messages.get("live"));
     Messages.loadFromResources();
     assertEquals("Bundled", Messages.getRaw("live"));
@@ -153,10 +166,10 @@ class TickAndMessagesTest {
     var command = new ResonanceCommand();
     CommandSender sender = mock(CommandSender.class);
     assertTrue(command.onCommand(sender, null, "resonance", new String[0]));
-    verify(sender).sendMessage(Messages.get("open.no_permission"));
+    assertEquals("open.no_permission", Said.next(sender));
     when(sender.hasPermission("magic.use")).thenReturn(true);
     assertTrue(command.onCommand(sender, null, "resonance", new String[0]));
-    verify(sender).sendMessage(Messages.get("open.players_only"));
+    assertEquals("open.players_only", Said.next(sender));
     Player player = mock(Player.class);
     when(player.hasPermission("magic.use")).thenReturn(true);
     var gui = mock(ResonanceGuiManager.class);

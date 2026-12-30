@@ -1,5 +1,6 @@
 package net.tfminecraft.magic.artifact.sacrifice;
 
+import net.tfminecraft.magic.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -18,6 +19,7 @@ import org.mockbukkit.mockbukkit.*;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockito.MockedStatic;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class SacrificeServiceTest {
   ServerMock server;
   PlayerMock caster, victim;
@@ -85,7 +87,7 @@ class SacrificeServiceTest {
   void start() {
     SacrificeRiteService.tryStart(caster, "fire");
     assertTrue(SacrificeRiteService.hasCaster(caster.getUniqueId()));
-    assertEquals("sacrifice.dread", victim.nextMessage());
+    assertEquals("sacrifice.dread", Said.next(victim));
   }
 
   void tick() {
@@ -105,7 +107,7 @@ class SacrificeServiceTest {
     SacrificeRegistry.setEnabled(true);
     dagger.when(() -> SacrificeDaggerMatcher.matches(any())).thenReturn(false);
     SacrificeRiteService.tryStart(caster, "fire");
-    assertEquals("sacrifice.fail.no_dagger", caster.nextMessage());
+    assertEquals("sacrifice.fail.no_dagger", Said.next(caster));
     dagger.when(() -> SacrificeDaggerMatcher.matches(any())).thenReturn(true);
     for (var fail :
         List.of(
@@ -117,7 +119,7 @@ class SacrificeServiceTest {
           .when(() -> SacrificeTargeting.find(caster, "fire"))
           .thenReturn(SacrificeTargeting.Result.fail(fail));
       SacrificeRiteService.tryStart(caster, "fire");
-      assertEquals("sacrifice.fail." + fail.name().toLowerCase(Locale.ROOT), caster.nextMessage());
+      assertEquals("sacrifice.fail." + fail.name().toLowerCase(Locale.ROOT), Said.next(caster));
     }
   }
 
@@ -125,7 +127,7 @@ class SacrificeServiceTest {
   void activeRiteRejectsDuplicatesTicksAndCancellationNotifiesVictim() {
     start();
     SacrificeRiteService.tryStart(caster, "fire");
-    assertEquals("sacrifice.fail.active", caster.nextMessage());
+    assertEquals("sacrifice.fail.active", Said.next(caster));
     tick();
     assertTrue(SacrificeRiteService.hasSessions());
     SacrificeRiteService.stop(null, null);
@@ -135,11 +137,11 @@ class SacrificeServiceTest {
     SacrificeRiteService.cancelForPlayer(UUID.randomUUID());
     assertTrue(SacrificeRiteService.hasSessions());
     SacrificeRiteService.stop(furniture.getEntityId(), "main");
-    assertEquals("sacrifice.subside", victim.nextMessage());
+    assertEquals("sacrifice.subside", Said.next(victim));
     assertFalse(SacrificeRiteService.hasSessions());
     start();
     SacrificeRiteService.cancelForPlayer(caster.getUniqueId());
-    assertEquals("sacrifice.subside", victim.nextMessage());
+    assertEquals("sacrifice.subside", Said.next(victim));
     start();
     SacrificeRiteService.stopAll(furniture.getEntityId());
     assertFalse(SacrificeRiteService.hasSessions());
@@ -151,13 +153,13 @@ class SacrificeServiceTest {
     when(furniture.isCarried()).thenReturn(true);
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    victim.nextMessage();
+    Said.next(victim);
     when(furniture.isCarried()).thenReturn(false);
     start();
     item = null;
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    victim.nextMessage();
+    Said.next(victim);
     var artifact = Artifact.create();
     artifact.setCap("fire", 10);
     item = new ItemStack(Material.STONE);
@@ -166,7 +168,7 @@ class SacrificeServiceTest {
     victim.teleport(caster.getLocation().add(20, 0, 0));
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    victim.nextMessage();
+    Said.next(victim);
     victim.teleport(caster.getLocation());
     start();
     victim.disconnect();
@@ -180,7 +182,7 @@ class SacrificeServiceTest {
     caster.disconnect();
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    assertEquals("sacrifice.subside", victim.nextMessage());
+    assertEquals("sacrifice.subside", Said.next(victim));
   }
 
   @Test
@@ -226,8 +228,8 @@ class SacrificeServiceTest {
     assertEquals(1, active.charge());
     tick();
     tick();
-    assertEquals("sacrifice.near", victim.nextMessage());
-    assertNull(victim.nextMessage());
+    assertEquals("sacrifice.near", Said.next(victim));
+    assertNull(Said.next(victim));
   }
 
   @Test
@@ -262,7 +264,7 @@ class SacrificeServiceTest {
     start();
     SacrificeRiteService.handleDeath(victim);
     assertFalse(SacrificeRiteService.hasSessions());
-    victim.nextMessage();
+    Said.next(victim);
     var damage = mock(EntityDamageByEntityEvent.class);
     victim.setLastDamageCause(damage);
     for (var entity :
@@ -276,7 +278,7 @@ class SacrificeServiceTest {
       dagger.when(() -> SacrificeDaggerMatcher.matches(any())).thenReturn(false);
       SacrificeRiteService.handleDeath(victim);
       assertFalse(SacrificeRiteService.hasSessions());
-      victim.nextMessage();
+      Said.next(victim);
     }
   }
 
@@ -360,13 +362,13 @@ class SacrificeServiceTest {
     victim.teleport(new Location(server.addSimpleWorld("elsewhere"), 0, 64, 0));
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    victim.nextMessage();
+    Said.next(victim);
     victim.teleport(caster.getLocation());
     start();
     when(furniture.getLoc()).thenReturn(null);
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    victim.nextMessage();
+    Said.next(victim);
     var place = caster.getLocation();
     when(furniture.getLoc()).thenReturn(place);
     start();
@@ -384,7 +386,7 @@ class SacrificeServiceTest {
     start();
     SacrificeRiteService.handleDeath(victim);
     assertFalse(SacrificeRiteService.hasSessions());
-    victim.nextMessage();
+    Said.next(victim);
     start();
     outsider.setLastDamageCause(damage);
     SacrificeRiteService.handleDeath(outsider);
@@ -398,18 +400,15 @@ class SacrificeServiceTest {
     targeting
         .when(() -> SacrificeTargeting.find(other, "fire"))
         .thenReturn(SacrificeTargeting.Result.ok(furniture, "main", victim, score));
-    var observed = spy(victim);
     var victimId = victim.getUniqueId();
     var entered = new java.util.concurrent.atomic.AtomicBoolean();
-    doAnswer(
-            call -> {
-              if (entered.compareAndSet(false, true)) SacrificeRiteService.clearAll();
-              return null;
-            })
-        .when(observed)
-        .sendMessage("sacrifice.subside");
-    try (var bukkit = mockStatic(org.bukkit.Bukkit.class, CALLS_REAL_METHODS)) {
-      bukkit.when(() -> org.bukkit.Bukkit.getPlayer(victimId)).thenReturn(observed);
+    try (var texts = mockStatic(Texts.class, CALLS_REAL_METHODS)) {
+      texts.when(() -> Texts.info(victim, "sacrifice.subside"))
+          .thenAnswer(call -> {
+            call.callRealMethod();
+            if (entered.compareAndSet(false, true)) SacrificeRiteService.clearAll();
+            return null;
+          });
       for (int operation = 0; operation < 3; operation++) {
         when(furniture.isCarried()).thenReturn(false);
         entered.set(false);
@@ -426,6 +425,7 @@ class SacrificeServiceTest {
           when(furniture.isCarried()).thenReturn(true);
           tick();
         }
+        assertTrue(entered.get());
         assertFalse(SacrificeRiteService.hasSessions());
       }
     }
@@ -472,7 +472,7 @@ class SacrificeServiceTest {
         10, 4, null, true, true, 0, 0, true, false, true, null, null, null);
     start();
     SacrificeRiteService.tryStart(caster, "fire");
-    assertEquals("sacrifice.fail.active", caster.nextMessage());
+    assertEquals("sacrifice.fail.active", Said.next(caster));
     server.getScheduler().cancelTasks(Magic.plugin);
     var other = server.addPlayer();
     targeting
@@ -525,12 +525,12 @@ class SacrificeServiceTest {
     var provider = new CharacterTestSupport();
     SacrificeRiteService.tryStart(caster, "fire");
     assertFalse(SacrificeRiteService.hasSessions());
-    assertEquals("sacrifice.fail.no_character", caster.nextMessage());
+    assertEquals("sacrifice.fail.no_character", Said.next(caster));
     provider.start(caster, "Caster");
     SacrificeRiteService.tryStart(caster, "fire");
     assertFalse(SacrificeRiteService.hasSessions());
-    assertEquals("sacrifice.fail.victim_no_character", caster.nextMessage());
-    assertNull(victim.nextMessage());
+    assertEquals("sacrifice.fail.victim_no_character", Said.next(caster));
+    assertNull(Said.next(victim));
     provider.start(victim, "Alice");
     start();
     tick();
@@ -539,12 +539,12 @@ class SacrificeServiceTest {
     provider.start(victim, "Alice");
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    assertEquals("sacrifice.subside", victim.nextMessage());
+    assertEquals("sacrifice.subside", Said.next(victim));
     start();
     provider.start(caster, "OtherCaster");
     tick();
     assertFalse(SacrificeRiteService.hasSessions());
-    assertEquals("sacrifice.subside", victim.nextMessage());
+    assertEquals("sacrifice.subside", Said.next(victim));
   }
 
   @Test
@@ -597,7 +597,7 @@ class SacrificeServiceTest {
       SacrificeRiteService.handleDeath(victim);
       fill.verify(() -> SacrificeFillService.apply(any(), any(), eq(CharacterTestSupport.id("Alice")), eq("Alice")), times(1));
       assertFalse(SacrificeRiteService.hasSessions());
-      assertNull(victim.nextMessage(), "Resolved death must not also send the cancelled-rite message");
+      assertNull(Said.next(victim), "Resolved death must not also send the cancelled-rite message");
     }
   }
 

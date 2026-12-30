@@ -1,9 +1,11 @@
 package net.tfminecraft.magic.blood;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -71,6 +73,71 @@ public final class AltarPedestals {
         return Set.copyOf(LEFTOVERS);
     }
 
+    /** A place for a pedestal, in blocks from the altar, and which way its back is. */
+    record Spot(int x, int z, int backX, int backZ) {}
+
+    /** Where the altar's pedestals stand: in its chamber's walls, or without a chamber in a ring around it. */
+    static List<Spot> spots(BloodAltar altar) {
+        List<Spot> out = new ArrayList<>();
+        Block stone = altar.getGate() != null ? altar.block() : null;
+        if (stone == null) {
+            for (int[] offset : ring()) {
+                out.add(new Spot(offset[0], offset[1], Integer.signum(offset[0]), Integer.signum(offset[1])));
+            }
+            return out;
+        }
+        for (ChamberShape.Stand stand : ChamberShape.stands(new ChamberShape.Frame(stone, altar.getGate()))) {
+            out.add(new Spot(stand.block().getX() - stone.getX(), stand.block().getZ() - stone.getZ(),
+                    stand.outward().getModX(), stand.outward().getModZ()));
+        }
+        return out;
+    }
+
+    /** Whether the piece stands where the altar's pedestals stand now (see {@link #spots}). */
+    private static boolean placed(BloodAltar altar, Block center, Furniture piece) {
+        return spots(altar).stream().anyMatch(spot -> piece.isOriginBlock(center.getRelative(spot.x(), -1, spot.z())));
+    }
+
+    /**
+     * The altar's pedestals as they stand, for a rebuild; its chunks must be loaded. One whose furniture
+     * was given a new id is not among them: it may as well be somebody's own, so its barrier block
+     * refuses the rebuild and staff decide. Null when InteractibleFurniture cannot tell.
+     */
+    static List<Furniture> standing(BloodAltar altar) {
+        FurnitureManager manager = manager();
+        if (manager == null) {
+            return altar.getPedestals().isEmpty() ? List.of() : null;
+        }
+        Map<UUID, Furniture> placed = manager.getPlacedFurniture();
+        return altar.getPedestals().stream().map(id -> find(placed, id)).filter(Objects::nonNull).toList();
+    }
+
+    /** The barrier blocks of the pieces that stand on these spots, or of those that do not. */
+    static Set<Block> barriers(List<Furniture> pieces, List<Block> spots, boolean there) {
+        Set<Block> out = new HashSet<>();
+        for (Furniture piece : pieces) {
+            if (spots.stream().anyMatch(spot -> piece.isOriginBlock(spot.getRelative(BlockFace.DOWN))) == there) {
+                out.addAll(piece.getBarrierBlocks());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * One of these pedestals' barrier blocks that other furniture shares or stands on, or null: that
+     * furniture would go along with the pedestal, whatever is in the block by now.
+     */
+    static Block shared(List<Furniture> pieces, Set<Block> barriers) {
+        if (barriers.isEmpty()) {
+            return null;
+        }
+        List<Furniture> others = manager().getPlacedFurniture().values().stream()
+                .filter(each -> !pieces.contains(each)).toList();
+        return barriers.stream().filter(block -> others.stream()
+                .anyMatch(other -> other.isOriginBlock(block) || other.getBarrierBlocks().contains(block)))
+                .findFirst().orElse(null);
+    }
+
     /** The ring's offsets, the same as the meditation circle's. */
     static int[][] ring() {
         int card = MeditationCache.cardinalOffset;
@@ -106,13 +173,13 @@ public final class AltarPedestals {
         }
         Map<UUID, Furniture> placed = manager.getPlacedFurniture();
         int count = 0;
-        for (int[] offset : ring()) {
-            Block spot = center.getRelative(offset[0], 0, offset[1]);
+        for (Spot place : spots(altar)) {
+            Block spot = center.getRelative(place.x(), 0, place.z());
             Block floor = spot.getRelative(BlockFace.DOWN);
             if (!spot.isEmpty() || !floor.getType().isSolid()) {
                 continue;
             }
-            float yaw = yaw(offset[0], offset[1]);
+            float yaw = yaw(place.backX(), place.backZ());
             Location at = spot.getLocation().add(0.5, 0, 0.5);
             ItemDisplay display = FurniturePlacementHandler.spawnDisplayEntity(type, at, yaw, BlockFace.UP);
             if (display == null) {
@@ -165,13 +232,17 @@ public final class AltarPedestals {
      * replaced id (which goes), else the first empty one. False when none is loaded and free.
      */
     public static boolean offer(BloodAltar altar, ItemStack item, String replaced) {
+        return offer(altar.getPedestals(), item, replaced);
+    }
+
+    private static boolean offer(List<String> pedestals, ItemStack item, String replaced) {
         FurnitureManager manager = manager();
         if (manager == null || item == null) {
             return false;
         }
         Map<UUID, Furniture> placed = manager.getPlacedFurniture();
         Furniture chosen = null;
-        for (String id : altar.getPedestals()) {
+        for (String id : pedestals) {
             Furniture furniture = find(placed, id);
             SlotDefinition slot = furniture != null ? itemSlot(furniture) : null;
             if (slot == null || !(Bukkit.getEntity(furniture.getEntityId()) instanceof ItemDisplay)) {
@@ -194,6 +265,49 @@ public final class AltarPedestals {
         chosen.getOrCreatePlacedSlot(slot.getId()).spawnDisplayStand(chosen.getLoc(), item, display, null);
         manager.persistFurniture(chosen);
         return true;
+    }
+
+    /**
+     * Sets the altar's pedestals out where they belong now. Those that already stand there stay as they
+     * are; the new ones are placed first, and only then does each old one hand over what stands on it
+     * and go. An item is never held longer than it takes to move that one, and what finds no place is
+     * left before the altar.
+     */
+    static void renew(BloodAltar altar, Block center, List<Furniture> standing) {
+        List<String> ids = altar.getPedestals();
+        ids.clear();
+        standing.forEach(piece -> ids.add(piece.getEntityId().toString()));
+        place(altar, center);
+        BloodAltars.save();
+        List<Furniture> old = standing.stream().filter(piece -> !placed(altar, center, piece)).toList();
+        List<String> now = new ArrayList<>(ids);
+        old.forEach(piece -> now.remove(piece.getEntityId().toString()));
+        for (Furniture piece : old) {
+            hand(altar, piece, now);
+            if (manager().removePlugin(piece)) {
+                ids.remove(piece.getEntityId().toString());
+            }
+        }
+    }
+
+    /** Moves what stands on the piece to a free one of these pedestals, or sets it down before the altar. */
+    private static void hand(BloodAltar altar, Furniture piece, List<String> to) {
+        SlotDefinition slot = itemSlot(piece);
+        PlacedSlot active = slot != null ? piece.getActiveSlot(slot.getId()).orElse(null) : null;
+        ItemStack item = active != null ? shown(active) : null;
+        if (item == null) {
+            return;
+        }
+        ItemStack moved = item.clone();
+        piece.removeActiveSlot(slot.getId());
+        boolean set = false;
+        try {
+            set = offer(to, moved, null);
+        } finally {
+            if (!set) {
+                altar.center().getWorld().dropItem(altar.center(), moved);
+            }
+        }
     }
 
     /** A blood artefact on one of the altar's loaded pedestals, and the point above it. */

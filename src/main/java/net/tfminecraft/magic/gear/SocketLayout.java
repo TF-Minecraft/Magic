@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import net.tfminecraft.magic.Texts;
+
 public final class SocketLayout {
 
     public static final int MAX_SOCKETS = 4;
@@ -119,7 +121,7 @@ public final class SocketLayout {
     public static List<String> previewLines(ArchetypeDef archetype, Collection<PartDef> parts) {
         List<String> lines = new ArrayList<>();
         if (archetype == null) {
-            lines.add("§8No rune sockets");
+            lines.add(Texts.line("menu.no_sockets"));
             return lines;
         }
         int listed = 0;
@@ -141,7 +143,7 @@ public final class SocketLayout {
                 if (listed >= MAX_SOCKETS) {
                     break;
                 }
-                lines.add("§7- §f" + suffix);
+                lines.add(Texts.line("menu.socket", "socket", suffix));
                 listed++;
             }
             if (listed >= MAX_SOCKETS) {
@@ -149,11 +151,11 @@ public final class SocketLayout {
             }
         }
         if (lines.isEmpty()) {
-            lines.add("§8No rune sockets");
+            lines.add(Texts.line("menu.no_sockets"));
             return lines;
         }
         if (raw > MAX_SOCKETS) {
-            lines.add("§8Clamped to " + MAX_SOCKETS + " (was " + raw + ")");
+            lines.add(Texts.line("menu.clamped", "max", MAX_SOCKETS, "raw", raw));
         }
         return lines;
     }

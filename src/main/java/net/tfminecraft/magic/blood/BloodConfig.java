@@ -35,13 +35,26 @@ public final class BloodConfig {
     private static List<String> worlds = List.of();
     private static boolean requireUnderground = true;
     private static int minCover = 3;
-    private static int coverScanHeight = 48;
+    private static int coverScanHeight = 400;
+    private static int shaftColumns = 12;
     private static boolean denyRegions = true;
     private static List<String> allowedRegions = List.of();
     private static int purifyCheckMinutes = 10;
     private static boolean roomEnabled = true;
-    private static int roomHeight = 3;
-    private static int roomMaxChanges = 150;
+    private static final int ROOM_HEIGHT = 4;
+    private static final int LOCK_SIDES = 10;
+    private static final int LOCK_GATE = 8;
+    private static final int LOCK_ABOVE = 8;
+    private static final int LOCK_BELOW = 6;
+    private static int roomHeight = ROOM_HEIGHT;
+    private static final int GIFT_RETURN_HOURS = 24;
+    private static long giftReturnMillis = GIFT_RETURN_HOURS * 3_600_000L;
+    private static final int ROOM_CHANGE_HOURS = 24;
+    private static long roomChangeMillis = ROOM_CHANGE_HOURS * 3_600_000L;
+    private static int lockSides = LOCK_SIDES;
+    private static int lockGate = LOCK_GATE;
+    private static int lockAbove = LOCK_ABOVE;
+    private static int lockBelow = LOCK_BELOW;
     private static int huntPointsRequired = 7;
 
     static {
@@ -82,8 +95,11 @@ public final class BloodConfig {
                 return false;
             }
             for (String key : loaded.getKeys(true)) {
-                if (!loaded.isConfigurationSection(key)) {
+                ConfigurationSection section = loaded.getConfigurationSection(key);
+                if (section == null) {
                     config.set(key, loaded.get(key));
+                } else if (section.getKeys(false).isEmpty() && !config.contains(key)) {
+                    config.createSection(key);
                 }
             }
         }
@@ -125,16 +141,25 @@ public final class BloodConfig {
         worlds = lower(config.getStringList("placement.worlds"));
         requireUnderground = config.getBoolean("placement.require_underground", true);
         minCover = Math.max(0, config.getInt("placement.min_cover", 3));
-        coverScanHeight = Math.max(1, config.getInt("placement.cover_scan_height", 48));
+        coverScanHeight = Math.max(1, config.getInt("placement.cover_scan_height", 400));
+        shaftColumns = Math.max(0, config.getInt("placement.shaft_columns", 12));
         denyRegions = config.getBoolean("placement.deny_regions", true);
         allowedRegions = lower(config.getStringList("placement.allowed_regions"));
         purifyCheckMinutes = Math.max(1, config.getInt("placement.purify_check_minutes", 10));
         roomEnabled = config.getBoolean("placement.room.enabled", true);
-        roomHeight = Math.max(2, config.getInt("placement.room.height", 3));
-        roomMaxChanges = Math.max(0, config.getInt("placement.room.max_changes", 150));
-        RoomTemplate.load(config.getConfigurationSection("placement.room.template"), log);
+        roomHeight = Math.max(3, Math.min(8, config.getInt("placement.room.design.height", ROOM_HEIGHT)));
+        lockSides = Math.max(0, config.getInt("placement.room.lock.sides", LOCK_SIDES));
+        lockGate = Math.max(0, config.getInt("placement.room.lock.gate", LOCK_GATE));
+        // Never less than the chamber's own roof.
+        lockAbove = Math.max(roomHeight + 1, config.getInt("placement.room.lock.above", LOCK_ABOVE));
+        lockBelow = Math.max(0, config.getInt("placement.room.lock.below", LOCK_BELOW));
+        giftReturnMillis = Math.max(0, config.getLong("gifts.return_hours", GIFT_RETURN_HOURS)) * 3_600_000L;
+        roomChangeMillis = Math.max(0, config.getLong("placement.room.change_hours", ROOM_CHANGE_HOURS)) * 3_600_000L;
+        RoomTemplate.load(config.getConfigurationSection("placement.room.design"),
+                config.getConfigurationSection("placement.room.styles"), log);
         huntPointsRequired = Math.max(1, config.getInt("hunt.points_required", 7));
         WhisperConfig.load(config.getConfigurationSection("whispers"), config.getConfigurationSection("voices"), log);
+        OccultistHints.load(config.getConfigurationSection("hints"), log);
         AnimalConfig.load(config.getConfigurationSection("animal"), log);
         CorruptionConfig.load(config.getConfigurationSection("corruption"), log);
         ChoiceConfig.load(config.getConfigurationSection("choice"), config.getConfigurationSection("classes"),
@@ -182,8 +207,13 @@ public final class BloodConfig {
     /** Clears everything back to the disabled defaults. */
     public static void reset() {
         roomEnabled = true;
-        roomHeight = 3;
-        roomMaxChanges = 150;
+        roomHeight = ROOM_HEIGHT;
+        lockSides = LOCK_SIDES;
+        lockGate = LOCK_GATE;
+        lockAbove = LOCK_ABOVE;
+        lockBelow = LOCK_BELOW;
+        giftReturnMillis = GIFT_RETURN_HOURS * 3_600_000L;
+        roomChangeMillis = ROOM_CHANGE_HOURS * 3_600_000L;
         RoomTemplate.reset();
         enabled = false;
         ITEMS.clear();
@@ -198,12 +228,14 @@ public final class BloodConfig {
         worlds = List.of();
         requireUnderground = true;
         minCover = 3;
-        coverScanHeight = 48;
+        coverScanHeight = 400;
+        shaftColumns = 12;
         denyRegions = true;
         allowedRegions = List.of();
         purifyCheckMinutes = 10;
         huntPointsRequired = 7;
         WhisperConfig.reset();
+        OccultistHints.reset();
         AnimalConfig.reset();
         CorruptionConfig.reset();
         ChoiceConfig.reset();
@@ -263,6 +295,11 @@ public final class BloodConfig {
         return minCover;
     }
 
+    /** How many of the chamber's columns may lack cover: a narrow shaft down to it. */
+    public static int shaftColumns() {
+        return shaftColumns;
+    }
+
     public static int coverScanHeight() {
         return coverScanHeight;
     }
@@ -280,12 +317,35 @@ public final class BloodConfig {
         return roomEnabled;
     }
 
+    /** After how long a lost knife or stone comes back to its mage (gifts.return_hours); 0 for never. */
+    static long giftReturnMillis() {
+        return giftReturnMillis;
+    }
+
+    /** How long a mage waits before their chamber can take another look (placement.room.change_hours). */
+    static long roomChangeMillis() {
+        return roomChangeMillis;
+    }
+
     public static int roomHeight() {
         return roomHeight;
     }
 
-    public static int roomMaxChanges() {
-        return roomMaxChanges;
+    /** How far around an altar the ground is locked: to the sides, on the gate's side, up and down. */
+    public static int lockSides() {
+        return lockSides;
+    }
+
+    public static int lockGate() {
+        return lockGate;
+    }
+
+    public static int lockAbove() {
+        return lockAbove;
+    }
+
+    public static int lockBelow() {
+        return lockBelow;
     }
 
     public static int purifyCheckMinutes() {

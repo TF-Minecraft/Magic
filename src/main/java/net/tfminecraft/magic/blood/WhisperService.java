@@ -1,5 +1,6 @@
 package net.tfminecraft.magic.blood;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -71,10 +72,19 @@ public final class WhisperService {
      * before the voices start. Returns true when this woke them.
      */
     public static boolean addTo(String character, String owner, double amount, Player online) {
-        return addTo(character, owner, amount, online, true);
+        return addTo(character, owner, amount, online, true, null);
     }
 
-    private static boolean addTo(String character, String owner, double amount, Player online, boolean multiply) {
+    /**
+     * As {@link #addTo(String, String, double, Player)}, for a deed: a fast-trait character online
+     * whose voices it did not wake gets a faint hint about it.
+     */
+    public static boolean addTo(String character, String owner, double amount, Player online, OccultistHints.Deed deed) {
+        return addTo(character, owner, amount, online, true, deed);
+    }
+
+    private static boolean addTo(String character, String owner, double amount, Player online, boolean multiply,
+            OccultistHints.Deed deed) {
         if (!BloodConfig.isEnabled() || amount <= 0) {
             return false;
         }
@@ -82,13 +92,17 @@ public final class WhisperService {
         if (record.getStage() != BloodStage.NONE) {
             return false;
         }
-        double gain = amount * (multiply && fastTraitOf.test(character) ? WhisperConfig.fastMultiplier() : 1);
+        boolean fast = fastTraitOf.test(character);
+        double gain = amount * (multiply && fast ? WhisperConfig.fastMultiplier() : 1);
         record.setWhisper(record.getWhisper() + gain);
         boolean woke = record.getWhisper() >= WhisperConfig.threshold();
         if (woke) {
             awaken(record, online);
         }
         BloodRecords.save(record);
+        if (!woke && fast && deed != null && online != null) {
+            OccultistHints.deed(online, deed);
+        }
         return woke;
     }
 
@@ -121,7 +135,13 @@ public final class WhisperService {
             return;
         }
         switch (keeper(killer, animal)) {
-            case OTHERS -> add(killer, WhisperConfig.animalOthers());
+            case OTHERS -> {
+                String character = AltarService.currentCharacter(killer);
+                if (character != null) {
+                    addTo(character, killer.getUniqueId().toString(), WhisperConfig.animalOthers(), killer,
+                            OccultistHints.Deed.STOLEN_ANIMAL);
+                }
+            }
             case OWN -> ownAnimal(killer);
             default -> { }
         }
@@ -184,7 +204,7 @@ public final class WhisperService {
             return;
         }
         record.addOwnAnimalWhisper(day, gain);
-        addTo(character, owner, gain, killer, false);
+        addTo(character, owner, gain, killer, false, OccultistHints.Deed.OWN_ANIMAL);
     }
 
     static boolean blade(ItemStack item) {
@@ -223,14 +243,17 @@ public final class WhisperService {
             BloodRecord record = BloodRecords.get(character);
             if (record != null && record.getStage() != BloodStage.NONE) {
                 voiceIfDue(player, record);
+                BloodGifts.tick(player, record);
             }
+            OccultistHints.tick(player, character, record);
         }
     }
 
     private static void tenMinutes(Player player, String character) {
         double eq = equilibrium.applyAsDouble(player);
         if (!Double.isNaN(eq) && eq <= WhisperConfig.corruptionBelow()) {
-            addTo(character, player.getUniqueId().toString(), WhisperConfig.corruption(), player);
+            addTo(character, player.getUniqueId().toString(), WhisperConfig.corruption(), player,
+                    OccultistHints.Deed.CORRUPTION);
         }
         BloodRecord record = BloodRecords.get(character);
         if (record == null) {
@@ -270,6 +293,10 @@ public final class WhisperService {
     /** Says the next line for the record's stage. The teaching lines end in the gift. */
     public static void speakNext(Player player, BloodRecord record) {
         WhisperConfig.Speaker speaker = speaker(record);
+        if (record.getStage() == BloodStage.ANIMAL && BloodAltars.ofCharacter(record.getCharacterId()) == null
+                && speakUnplaced(player)) {
+            return;
+        }
         // From the knife on, the mage's own thoughts answer the god half the time.
         if ((record.getStage() == BloodStage.ANIMAL || record.getStage() == BloodStage.CHOICE)
                 && !WhisperConfig.voice(WhisperConfig.Speaker.SELF).lines(record.getStage()).isEmpty()
@@ -302,6 +329,30 @@ public final class WhisperService {
         }
     }
 
+    /** While the stone is still carried, either voice says where it wants to lie. False without the stone or such lines. */
+    private static boolean speakUnplaced(Player player) {
+        List<WhisperConfig.Speaker> speakers = new ArrayList<>();
+        for (WhisperConfig.Speaker one : WhisperConfig.Speaker.values()) {
+            if (!WhisperConfig.voice(one).unplaced().isEmpty()) {
+                speakers.add(one);
+            }
+        }
+        boolean carried = false;
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (BloodItems.is(item, BloodItemKind.ALTAR)) {
+                BloodItems.relore(item);
+                carried = true;
+            }
+        }
+        if (!carried || speakers.isEmpty()) {
+            return false;
+        }
+        WhisperConfig.Speaker speaker = speakers.get(random.nextInt(speakers.size()));
+        List<String> lines = WhisperConfig.voice(speaker).unplaced();
+        speak(player, speaker, lines.get(random.nextInt(lines.size())));
+        return true;
+    }
+
     /**
      * Where the voices reach the mage. Once their altar stands, only in its chamber (the animal stage
      * also waits for the stone to be ready for the next kind, with no rite under way). Before that,
@@ -312,7 +363,7 @@ public final class WhisperService {
         if (altar == null) {
             return !WhisperConfig.requireAlone() || alone(player);
         }
-        if (AltarRoom.lockedBy(player.getLocation().getBlock()) != altar) {
+        if (AltarRoom.chamberOf(player.getLocation().getBlock()) != altar) {
             return false;
         }
         if (record.getStage() != BloodStage.ANIMAL) {
@@ -371,10 +422,13 @@ public final class WhisperService {
     /**
      * A blood message; one written as {god}... or {self}... is said in that voice's colours, and
      * {stone}... (narration of the stone) in the colours of whoever speaks to the mage now: the god,
-     * or after refusing him, their own self.
+     * or after refusing him, their own self. Values: placeholder names, each followed by its value.
      */
-    public static void tell(Player player, String key) {
+    public static void tell(Player player, String key, String... values) {
         String raw = Messages.getRaw(key);
+        for (int i = 0; i < values.length; i += 2) {
+            raw = raw.replace("{" + values[i] + "}", values[i + 1]);
+        }
         if (raw != null && raw.startsWith("{stone}")) {
             String character = AltarService.currentCharacter(player);
             BloodRecord record = character != null ? BloodRecords.get(character) : null;
@@ -389,7 +443,7 @@ public final class WhisperService {
                 return;
             }
         }
-        player.sendMessage(Messages.get(key));
+        player.sendMessage(Messages.get(key, values));
     }
 
     public static WhisperConfig.Speaker speaker(BloodRecord record) {
@@ -427,6 +481,7 @@ public final class WhisperService {
     /** Forget the player's voice timer, e.g. after a quit or a character switch. */
     public static void forget(UUID player) {
         NEXT_VOICE.remove(player);
+        OccultistHints.forget(player);
     }
 
     /** Lets the next minute tick speak to the player straight away. */
@@ -441,6 +496,7 @@ public final class WhisperService {
     public static void clear() {
         NEXT_VOICE.clear();
         KEEPERS_AT_DEATH.clear();
+        OccultistHints.clear();
     }
 
     private static double sessionEquilibrium(Player player) {

@@ -70,6 +70,7 @@ public final class RuneKeybind {
             if (rebuilt == null || rebuilt.getType().isAir()) {
                 return Outcome.of(Result.FAILED);
             }
+            GearName.keepRenamed(held, rebuilt);
             rebuilt.setAmount(held.getAmount());
             return Outcome.ok(rebuilt);
         } catch (Exception ex) {

@@ -10,10 +10,14 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Player-facing strings from messages.yml.
+ * Blood magic's texts, and the few lines of messages.yml in magic's own colours: {@code {color:name}} from gui.yml.
+ * They look exactly as written. Every other text goes through {@link Texts}.
  */
 public final class Messages {
 
+    // Retain only the base file. Module overlays are read afresh even after a rejected reload.
+    private static File lastFile;
+    private static FileConfiguration lastBase;
     private static FileConfiguration config;
     private static FileConfiguration bundled;
 
@@ -23,12 +27,15 @@ public final class Messages {
         bundled = readBundled();
         FileConfiguration loaded = new YamlConfiguration();
         try {
-            loaded.load(file);
-            config = loaded;
-        } catch (IOException | InvalidConfigurationException ex) {
+            if (!Files.notExists(file.toPath())) {
+                loaded.loadFromString(Files.readString(file.toPath()));
+            }
+            lastFile = file;
+            lastBase = loaded;
+        } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
             Magic.plugin.getLogger().severe("[Magic] Failed to load messages.yml: " + ex.getMessage());
-            config = bundled != null ? bundled : new YamlConfiguration();
         }
+        config = file.equals(lastFile) ? copyInto(lastBase, new YamlConfiguration()) : new YamlConfiguration();
     }
 
     public static void loadFromResources() {
@@ -104,19 +111,12 @@ public final class Messages {
     }
 
     public static String getRaw(String path) {
-        if (config != null && config.contains(path)) {
-            String live = config.getString(path);
-            if (!live.isBlank()) {
-                return live;
-            }
+        String live = config != null ? config.getString(path) : null;
+        if (live != null && !live.isBlank()) {
+            return live;
         }
-        if (bundled != null && bundled.contains(path)) {
-            String fallback = bundled.getString(path);
-            if (!fallback.isBlank()) {
-                return fallback;
-            }
-        }
-        return path;
+        String shipped = bundled != null ? bundled.getString(path) : null;
+        return shipped != null && !shipped.isBlank() ? shipped : path;
     }
 
     private static String format(String value) {

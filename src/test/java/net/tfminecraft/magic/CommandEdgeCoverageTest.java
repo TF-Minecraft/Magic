@@ -14,6 +14,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class CommandEdgeCoverageTest {
   CommandTest f = new CommandTest();
 
@@ -56,7 +57,7 @@ class CommandEdgeCoverageTest {
             2d,
             false,
             f.player));
-    assertEquals("resonance.admin.unknown_element", f.player.nextMessage());
+    assertEquals("resonance.admin.unknown_element", Said.next(f.player));
   }
 
   @Test

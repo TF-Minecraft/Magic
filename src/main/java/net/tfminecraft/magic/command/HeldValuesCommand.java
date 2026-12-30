@@ -10,7 +10,7 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
 
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.Artifact;
 import net.tfminecraft.magic.artifact.ArtifactCareStore;
 import net.tfminecraft.magic.artifact.ArtifactIds;
@@ -35,7 +35,7 @@ final class HeldValuesCommand {
 
     static boolean execute(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("values.players_only"));
+            Texts.error(sender, "values.players_only");
             return true;
         }
         boolean gear = args[0].equalsIgnoreCase("gear");
@@ -47,17 +47,17 @@ final class HeldValuesCommand {
         if (!(gear ? GEAR : ARTIFACT).contains(field)
                 || (inspect ? args.length != 2 : action == null
                     || args.length != amountIndex + (action.needsAmount() ? 1 : 0))) {
-            sender.sendMessage(Messages.get("values.item_usage"));
+            Texts.usage(sender, "values.item_usage");
             return true;
         }
         ItemStack item = player.getInventory().getItemInMainHand().clone();
         Artifact artifact = gear ? null : Artifact.fromItem(item);
         if (gear ? !GearProvenance.isGear(item) : artifact == null || ArtifactIds.read(item) == null) {
-            sender.sendMessage(Messages.get("values.wrong_item"));
+            Texts.error(sender, "values.wrong_item");
             return true;
         }
         if (item.getAmount() != 1 && !inspect && action != ValueAction.GET) {
-            sender.sendMessage(Messages.get("values.single_item"));
+            Texts.error(sender, "values.single_item");
             return true;
         }
         if (inspect) {
@@ -69,7 +69,7 @@ final class HeldValuesCommand {
                     report(sender, "attunement." + element, aura.getFill(element));
                 }
             } else {
-                sender.sendMessage(Messages.get("values.item_id", "id", ArtifactIds.read(item).toString()));
+                Texts.list(sender, "values.item_id", "id", ArtifactIds.read(item).toString());
                 for (String element : artifact.getCappedElementIds()) reportFill(sender, artifact, element);
                 report(sender, "muffle", ArtifactCareStore.readMuffle(item) * 100);
                 report(sender, "wear", ArtifactWear.readWear(item));
@@ -81,13 +81,13 @@ final class HeldValuesCommand {
         Double amount = action.needsAmount() ? ValueAction.amount(args[amountIndex]) : Double.valueOf(0.0);
         if (amount == null || (action == ValueAction.REMOVE && amount < 0)
                 || (gear && (amount != Math.rint(amount) || Math.abs(amount) > Integer.MAX_VALUE))) {
-            sender.sendMessage(Messages.get("values.invalid_amount"));
+            Texts.error(sender, "values.invalid_amount");
             return true;
         }
         if (fill) {
             String element = args[3].toLowerCase(Locale.ROOT);
             if (!element.equals("all") && (!ElementRegistry.contains(element) || artifact.getCap(element) <= 0)) {
-                sender.sendMessage(Messages.get("artifact.setfill.no_cap", "element", element));
+                Texts.error(sender, "artifact.setfill.no_cap", "element", element);
                 return true;
             }
             for (String id : element.equals("all") ? artifact.getCappedElementIds() : List.of(element)) {
@@ -104,7 +104,7 @@ final class HeldValuesCommand {
                 case "muffle" -> { before = ArtifactCareStore.readMuffle(item) * 100; max = 100; }
                 case "wear" -> {
                     if (!ArtifactWear.enabled()) {
-                        sender.sendMessage(Messages.get("values.wear_disabled"));
+                        Texts.error(sender, "values.wear_disabled");
                         return true;
                     }
                     before = ArtifactWear.readWear(item);
@@ -114,7 +114,7 @@ final class HeldValuesCommand {
                 default -> {
                     before = WeaponWear.remaining(item);
                     if (before < 0) {
-                        sender.sendMessage(Messages.get("values.no_durability"));
+                        Texts.error(sender, "values.no_durability");
                         return true;
                     }
                     Damageable meta = (Damageable) item.getItemMeta();
@@ -157,12 +157,12 @@ final class HeldValuesCommand {
     }
 
     private static void report(CommandSender sender, String field, double value) {
-        sender.sendMessage(Messages.get("values.item", "field", field, "value", MagicNumbers.format(value)));
+        Texts.list(sender, "values.item", "field", field, "value", MagicNumbers.format(value));
     }
 
     private static void reportFill(CommandSender sender, Artifact artifact, String element) {
-        sender.sendMessage(Messages.get("values.fill", "element", element,
-                "value", MagicNumbers.format(artifact.getFill(element)), "max", MagicNumbers.format(artifact.getCap(element))));
+        Texts.list(sender, "values.fill", "element", element,
+                "value", MagicNumbers.format(artifact.getFill(element)), "max", MagicNumbers.format(artifact.getCap(element)));
     }
 
     static List<String> complete(String[] args) {

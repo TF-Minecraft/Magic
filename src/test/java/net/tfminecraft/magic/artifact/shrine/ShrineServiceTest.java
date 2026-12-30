@@ -1,5 +1,6 @@
 package net.tfminecraft.magic.artifact.shrine;
 
+import net.tfminecraft.magic.Said;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.*;
 import org.mockbukkit.mockbukkit.*;
 import org.mockito.MockedStatic;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class ShrineServiceTest {
   ServerMock server;
   Furniture furniture;
@@ -149,7 +151,7 @@ class ShrineServiceTest {
     var player = server.addPlayer();
     try (var messages = mockStatic(Messages.class, i -> i.getArgument(0))) {
       ShrineChargeService.tryStart(player, furniture, "main");
-      assertEquals("shrine.full", player.nextMessage());
+      assertEquals("shrine.full", Said.next(player));
     }
     artifact(0);
     circle.when(() -> MeditationCircle.containing(furniture)).thenReturn(true);
@@ -292,10 +294,10 @@ class ShrineServiceTest {
     score = new ShrineScore(null);
     try (var messages = mockStatic(Messages.class, i -> i.getArgument(0))) {
       ShrineChargeService.tryStart(player, furniture, "main");
-      assertEquals("charge.imprint.no_elements", player.nextMessage());
+      assertEquals("charge.imprint.no_elements", Said.next(player));
       score = saved;
       ShrineChargeService.tryStart(player, furniture, "main");
-      assertEquals("charge.imprint.done", player.nextMessage());
+      assertEquals("charge.imprint.done", Said.next(player));
       assertTrue(ShrineChargeService.hasSessions());
       assertEquals(Set.of("fire"), AuraVessels.fromItem(item).getCappedElementIds());
       ShrineChargeService.clearAll();
@@ -371,11 +373,11 @@ class ShrineServiceTest {
         10, 4, null, true, true, 10, 2, true, true, true, null, null, null);
     try (var messages = mockStatic(Messages.class, i -> i.getArgument(0))) {
       ShrineChargeService.tryStart(player, furniture, "main");
-      assertEquals("sacrifice.place.weak", player.nextMessage());
+      assertEquals("sacrifice.place.weak", Said.next(player));
       ShrineChargeService.clearAll();
       score = new ShrineScore(Map.of("fire", new ShrineElementScore("fire", 15, 1, null, null)));
       ShrineChargeService.tryStart(player, furniture, "main");
-      assertEquals("sacrifice.place.ready", player.nextMessage());
+      assertEquals("sacrifice.place.ready", Said.next(player));
       ShrineChargeService.clearAll();
       SacrificeRegistry.setSceneryCharge(false);
       ShrineChargeService.tryStart(player, furniture, "main");

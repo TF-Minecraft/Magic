@@ -210,14 +210,14 @@ class GearDefinitionTest {
     assertEquals(List.of(), SocketLayout.colours(null, null, 1));
     assertEquals(0, SocketLayout.rawTotal(null, null));
     assertEquals(0, SocketLayout.rawTotal(archetype(), null));
-    assertEquals(List.of("§8No rune sockets"), SocketLayout.previewLines(null, null));
-    assertEquals(List.of("§8No rune sockets"), SocketLayout.previewLines(archetype(), null));
+    assertEquals(List.of(Texts.line("menu.no_sockets")), SocketLayout.previewLines(null, null));
+    assertEquals(List.of(Texts.line("menu.no_sockets")), SocketLayout.previewLines(archetype(), null));
     var parts = Arrays.asList(null, part("a", 1, List.of(), Map.of("spell", 6)));
     assertEquals(6, SocketLayout.rawTotal(archetype(), parts));
     assertEquals(4, SocketLayout.colours(archetype(), parts, 1).size());
     var preview = SocketLayout.previewLines(archetype(), parts);
     assertEquals(5, preview.size());
-    assertEquals("§8Clamped to 4 (was 6)", preview.getLast());
+    assertEquals(Texts.line("menu.clamped", "max", 4, "raw", 6), preview.getLast());
     assertEquals(
         1,
         SocketLayout.previewLines(archetype(), List.of(part("a", 1, List.of(), Map.of("spell", 1))))

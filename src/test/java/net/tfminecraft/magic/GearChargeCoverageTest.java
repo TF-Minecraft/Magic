@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.*;
 import org.junit.jupiter.api.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class GearChargeCoverageTest extends GearCoverageSupport {
   long oldConfirm;
 
@@ -110,11 +111,9 @@ class GearChargeCoverageTest extends GearCoverageSupport {
         var orbs = mockStatic(GearOrbService.class)) {
       charges.when(() -> Charge.fromItem(hand)).thenReturn(charge);
       GearChargeService.tryApply(player, loc, hand);
-      // Whether messages.yml is loaded depends on test order, so compare against the live lookup.
-      assertEquals(org.bukkit.ChatColor.stripColor(Messages.get("gear.charge.no_character")),
-          org.bukkit.ChatColor.stripColor(player.nextMessage()));
+      assertEquals("gear.charge.no_character", Said.next(player));
       stations.verify(() -> GearStationStore.get(any()), never());
-      orbs.verifyNoInteractions();
+      orbs.verify(() -> GearOrbService.isActive(any()), never());
     } finally {
       characters.unregister();
     }

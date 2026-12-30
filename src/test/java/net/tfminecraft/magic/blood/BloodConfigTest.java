@@ -38,6 +38,10 @@ class BloodConfigTest {
     assertTrue(BloodConfig.load(dir.toFile(), log));
     assertTrue(BloodConfig.isEnabled());
     assertEquals(3.0f, BloodConfig.displayScale());
+    // An empty section in a later file takes nothing away.
+    Files.writeString(dir.resolve("c.yml"), "altar: { display_scale: {} }\n");
+    assertTrue(BloodConfig.load(dir.toFile(), log));
+    assertEquals(3.0f, BloodConfig.displayScale());
     Files.writeString(dir.resolve("c.yml"), "altar: [unclosed\n");
     assertFalse(BloodConfig.load(dir.toFile(), log));
     assertFalse(BloodConfig.isEnabled());
@@ -66,7 +70,12 @@ class BloodConfigTest {
     assertTrue(BloodConfig.worldAllowed("anything"));
     assertTrue(BloodConfig.requireUnderground());
     assertEquals(3, BloodConfig.minCover());
-    assertEquals(48, BloodConfig.coverScanHeight());
+    assertEquals(400, BloodConfig.coverScanHeight());
+    assertEquals(12, BloodConfig.shaftColumns());
+    assertEquals(4, BloodConfig.roomHeight());
+    assertEquals(java.util.List.of(10, 8, 8, 6), java.util.List.of(BloodConfig.lockSides(), BloodConfig.lockGate(),
+        BloodConfig.lockAbove(), BloodConfig.lockBelow()));
+    assertEquals(2, AnimalConfig.maxPerOwner());
     assertTrue(BloodConfig.denyRegions());
     assertFalse(BloodConfig.regionAllowed("spawn"));
     assertEquals(10, BloodConfig.purifyCheckMinutes());

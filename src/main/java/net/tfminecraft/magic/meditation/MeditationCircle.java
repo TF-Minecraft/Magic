@@ -23,6 +23,7 @@ import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.interactiblefurniture.furniture.PlacedSlot;
 import net.tfminecraft.magic.artifact.Artifact;
+import net.tfminecraft.magic.blood.AltarPedestals;
 import net.tfminecraft.magic.charge.ChargeIds;
 import net.tfminecraft.magic.artifact.ArtifactCareStore;
 import net.tfminecraft.magic.artifact.ArtifactIds;
@@ -316,6 +317,9 @@ public final class MeditationCircle {
         UUID id = furniture.getEntityId();
         if (id == null) {
             return false;
+        }
+        if (AltarPedestals.owner(furniture) != null) {
+            return true; // a blood altar's stand in its chamber's walls, not in a ring
         }
         World world = anchor.getWorld();
         int px = anchor.getBlockX();

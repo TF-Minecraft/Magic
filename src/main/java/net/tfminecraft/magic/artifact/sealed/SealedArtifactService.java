@@ -10,6 +10,7 @@ import org.bukkit.inventory.ItemStack;
 
 import net.tfminecraft.magic.Magic;
 import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.ArtifactIds;
 import net.tfminecraft.magic.artifact.generate.ArtifactItemBuilder;
 import net.tfminecraft.magic.artifact.generate.ArtifactRoll;
@@ -72,7 +73,7 @@ public final class SealedArtifactService {
         if (artifact == null) {
             Magic.plugin.getLogger().warning("[Magic] Sealed artifact '" + def.getId() + "' (" + element + ", "
                     + rarity + ") could not be made: " + (roll.isError() ? roll.getErrorKey() : "build failed"));
-            player.sendMessage(Messages.get("artifact.sealed.failed"));
+            Texts.error(player, "artifact.sealed.failed");
             return false;
         }
         ItemStack sealed = player.getInventory().getItem(hand);

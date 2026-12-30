@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -18,7 +19,7 @@ import io.lumine.mythic.lib.skill.Skill;
 import net.tfminecraft.magic.util.MagicText;
 import net.tfminecraft.magic.Cache;
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.charge.TierBands;
 import net.tfminecraft.magic.gear.GearBrokenMarker;
 import net.tfminecraft.magic.gear.GearHand;
@@ -127,8 +128,6 @@ public final class ResonanceCastListener implements Listener {
     }
 
     /** @return true when this spell cannot fire on this weapon for this caster */
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static boolean refuse(Player player, ItemStack weapon, String elementId, int spellTier) {
         double weaponFill = WeaponRequirement.fromItem(weapon).aura().getFill(elementId);
         ResonanceSession session = Magic.plugin.getResonanceGuiManager().getSessionManager().get(player);
@@ -139,38 +138,23 @@ public final class ResonanceCastListener implements Listener {
         if (kind == SpellTierGate.Refuse.NONE) {
             return false;
         }
-        String elementName = elementName(elementId);
+        Component element = elementName(elementId);
         String need = numeralOrDash(spellTier);
-        String weaponHave = numeralOrDash(weaponBand);
-        String playerHave = numeralOrDash(playerBand);
-        String subtitle;
-        String chat;
-        switch (kind) {
-            case FOREIGN -> {
-                subtitle = Messages.get("cast.refuse_sub_foreign", "element", elementName);
-                chat = Messages.get("cast.refuse_chat_foreign", "element", elementName);
-            }
-            case WEAPON -> {
-                subtitle = Messages.get("cast.refuse_sub_weapon");
-                chat = Messages.get(
-                        "cast.refuse_chat_weapon",
-                        "element", elementName,
-                        "have", weaponHave,
-                        "need", need);
-            }
-            default -> {
-                subtitle = Messages.get("cast.refuse_sub_spell");
-                chat = Messages.get(
-                        "cast.refuse_chat_spell",
-                        "element", elementName,
-                        "need", need,
-                        "have", playerHave);
-            }
-        }
-        player.sendTitle(Messages.get("cast.refuse_title"), subtitle, 0, 25, 10);
+        String subtitle = switch (kind) {
+            case FOREIGN -> "cast.refuse_sub_foreign";
+            case WEAPON -> "cast.refuse_sub_weapon";
+            default -> "cast.refuse_sub_spell";
+        };
+        Texts.title(player, "cast.refuse_title", subtitle, 25, "element", element);
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.7f, 1.4f);
         if (claimChat(player, weapon, elementId)) {
-            player.sendMessage(chat);
+            switch (kind) {
+                case FOREIGN -> Texts.info(player, "cast.refuse_chat_foreign", "element", element);
+                case WEAPON -> Texts.info(player, "cast.refuse_chat_weapon",
+                        "element", element, "have", numeralOrDash(weaponBand), "need", need);
+                default -> Texts.info(player, "cast.refuse_chat_spell",
+                        "element", element, "need", need, "have", numeralOrDash(playerBand));
+            }
         }
         return true;
     }
@@ -184,51 +168,31 @@ public final class ResonanceCastListener implements Listener {
      * A damaged weapon refuses everything, so nothing is spent here either. Shares the
      * refusal rate limiter so a player holding one is told once, not once per cast.
      */
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static void broken(Player player, ItemStack weapon, String elementId) {
-        player.sendTitle(
-                Messages.get("cast.broken_title"),
-                Messages.get("cast.broken_sub"),
-                0, 25, 10);
+        Texts.title(player, "cast.broken_title", "cast.broken_sub", 25);
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.7f, 0.6f);
         if (claimChat(player, weapon, elementId)) {
-            player.sendMessage(Messages.get("cast.broken_chat"));
+            Texts.info(player, "cast.broken_chat");
         }
     }
 
     /** A worn-out weapon refuses everything, so nothing is spent. Shares the refusal rate limiter. */
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static void worn(Player player, ItemStack weapon, String elementId) {
-        player.sendTitle(
-                Messages.get("cast.worn_title"),
-                Messages.get("cast.worn_sub"),
-                0, 25, 10);
+        Texts.title(player, "cast.worn_title", "cast.worn_sub", 25);
         player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, SoundCategory.PLAYERS, 0.7f, 0.6f);
         if (claimChat(player, weapon, elementId)) {
-            player.sendMessage(Messages.get("cast.worn_chat"));
+            Texts.info(player, "cast.worn_chat");
         }
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static void whiff(Player player, int rift) {
         player.playSound(player.getLocation(), Sound.BLOCK_LAVA_EXTINGUISH, SoundCategory.PLAYERS, 1.0f, 1.0f);
-        player.sendTitle(
-                Messages.get("cast.whiff"),
-                Messages.get("cast.whiff_sub", "rift", String.valueOf(rift)),
-                0, 20, 10);
+        Texts.title(player, "cast.whiff", "cast.whiff_sub", 20, "rift", rift);
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     private static void staffOverloadWhiff(Player player) {
         player.playSound(player.getLocation(), Sound.BLOCK_LAVA_EXTINGUISH, SoundCategory.PLAYERS, 1.0f, 1.0f);
-        player.sendTitle(
-                Messages.get("cast.whiff"),
-                Messages.get("cast.whiff_sub_staffs"),
-                0, 20, 10);
+        Texts.title(player, "cast.whiff", "cast.whiff_sub_staffs", 20);
     }
 
     /**
@@ -252,9 +216,9 @@ public final class ResonanceCastListener implements Listener {
         return true;
     }
 
-    private static String elementName(String elementId) {
+    private static Component elementName(String elementId) {
         ElementDef element = ElementRegistry.getById(elementId);
-        return element == null ? elementId : MagicText.elementName(element);
+        return Texts.coloured(element == null ? elementId : MagicText.elementName(element));
     }
 
     public static void clearAll() {

@@ -105,9 +105,9 @@ class TextTest {
     costs.put("v.AIR", null);
     costs.put("v.APPLE", 1);
     assertEquals(
-        List.of("§7- §fv.APPLE §e1", "§7- §fv.STONE §e2"), CostFormatter.getCostsFormatted(costs));
-    assertEquals(List.of(), CostFormatter.getCostsFormatted(null));
-    assertEquals(List.of(), CostFormatter.getCostsFormatted(Map.of()));
+        List.of("- v.APPLE 1", "- v.STONE 2"), costs(costs));
+    assertEquals(List.of(), costs(null));
+    assertEquals(List.of(), costs(Map.of()));
     var lore = new ArrayList<String>();
     CostFormatter.appendInput(null, costs);
     CostFormatter.appendInput(lore, null);
@@ -139,5 +139,9 @@ class TextTest {
     org.mockito.Mockito.verify(meta).setCustomModelDataComponent(component);
     LegacyModelData.set(meta, null);
     org.mockito.Mockito.verify(meta).setCustomModelDataComponent(null);
+  }
+
+  static List<String> costs(Map<String, Integer> costs) {
+    return CostFormatter.lines(costs).stream().map(net.tfminecraft.tlibs.feedback.Message::plain).toList();
   }
 }

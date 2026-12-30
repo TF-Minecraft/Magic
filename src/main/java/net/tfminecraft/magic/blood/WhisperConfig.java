@@ -27,10 +27,12 @@ public final class WhisperConfig {
     /**
      * How a speaker sounds, and its lines per stage. With colours, a line is a gradient that drifts
      * from the start stops to the end ones along the path, style (e.g. italics) after each colour;
-     * without, style is the whole prefix.
+     * without, style is the whole prefix. unplaced lines take the place of the animal stage's while the
+     * mage still carries the stone.
      */
     public record Voice(String style, String sound, float pitch, Map<BloodStage, List<String>> lines,
-            List<String> start, List<String> end, Map<BloodStage, NavigableMap<Integer, List<String>>> tiers) {
+            List<String> start, List<String> end, Map<BloodStage, NavigableMap<Integer, List<String>>> tiers,
+            List<String> unplaced) {
         /** Every line of the stage, all tiers together. */
         public List<String> lines(BloodStage stage) {
             return lines.getOrDefault(stage, List.of());
@@ -55,6 +57,8 @@ public final class WhisperConfig {
             return !start.isEmpty() || !end.isEmpty();
         }
     }
+
+    private static final String UNPLACED = "unplaced";
 
     private static double threshold = 30;
     private static double decayPerHour = 1;
@@ -98,8 +102,8 @@ public final class WhisperConfig {
         requireAlone = true;
         aloneRadius = 24;
         VOICES.clear();
-        VOICES.put(Speaker.GOD, new Voice("", "", 1f, Map.of(), List.of(), List.of(), Map.of()));
-        VOICES.put(Speaker.SELF, new Voice("", "", 1f, Map.of(), List.of(), List.of(), Map.of()));
+        VOICES.put(Speaker.GOD, new Voice("", "", 1f, Map.of(), List.of(), List.of(), Map.of(), List.of()));
+        VOICES.put(Speaker.SELF, new Voice("", "", 1f, Map.of(), List.of(), List.of(), Map.of(), List.of()));
     }
 
     static void load(ConfigurationSection whispers, ConfigurationSection voices, Logger log) {
@@ -173,6 +177,9 @@ public final class WhisperConfig {
                 NavigableMap<Integer, List<String>> byProgress = new TreeMap<>();
                 List<String> all = new ArrayList<>();
                 for (String from : tiered.getKeys(false)) {
+                    if (UNPLACED.equals(from)) {
+                        continue;
+                    }
                     try {
                         List<String> tier = List.copyOf(tiered.getStringList(from));
                         byProgress.put(Integer.parseInt(from.trim()), tier);
@@ -189,7 +196,8 @@ public final class WhisperConfig {
         }
         return new Voice(section.getString("style", ""), section.getString("sound", ""),
                 (float) section.getDouble("pitch", 1.0), lines,
-                colours(section, "colors.start", log), colours(section, "colors.end", log), tiers);
+                colours(section, "colors.start", log), colours(section, "colors.end", log), tiers,
+                List.copyOf(section.getStringList("lines.animal." + UNPLACED)));
     }
 
     private static List<String> colours(ConfigurationSection section, String path, Logger log) {

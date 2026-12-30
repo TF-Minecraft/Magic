@@ -8,7 +8,7 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 
 public final class ResonanceCommand implements CommandExecutor, TabCompleter {
 
@@ -20,11 +20,11 @@ public final class ResonanceCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("magic.use")) {
-            sender.sendMessage(Messages.get("open.no_permission"));
+            Texts.error(sender, "open.no_permission");
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage(Messages.get("open.players_only"));
+            Texts.error(sender, "open.players_only");
             return true;
         }
         Magic.plugin.getResonanceGuiManager().tryOpen(player, false);

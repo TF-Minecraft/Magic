@@ -28,6 +28,21 @@ public final class BloodItems {
         return new NamespacedKey(Magic.plugin, "blood_owner");
     }
 
+    private static NamespacedKey styleKey() {
+        return new NamespacedKey(Magic.plugin, "blood_room");
+    }
+
+    /** The look an altar stone's chamber will take, or null while its mage has not chosen. */
+    static String style(ItemStack stone) {
+        return read(stone, styleKey());
+    }
+
+    static void setStyle(ItemStack stone, String style) {
+        ItemMeta meta = stone.getItemMeta();
+        meta.getPersistentDataContainer().set(styleKey(), PersistentDataType.STRING, style);
+        stone.setItemMeta(meta);
+    }
+
     /** A new item of this kind bound to the character. */
     @SuppressWarnings("deprecation")
     public static ItemStack create(BloodItemKind kind, String characterId) {
@@ -38,13 +53,7 @@ public final class BloodItems {
         if (!def.name().isBlank()) {
             meta.setDisplayName(MagicText.format(def.name()));
         }
-        if (!def.lore().isEmpty()) {
-            List<String> lore = new ArrayList<>();
-            for (String line : def.lore()) {
-                lore.add(MagicText.format(line));
-            }
-            meta.setLore(lore);
-        }
+        lore(meta, def);
         if (kind != BloodItemKind.ALTAR) {
             meta.setUnbreakable(true);
             meta.addItemFlags(ItemFlag.HIDE_UNBREAKABLE);
@@ -55,6 +64,25 @@ public final class BloodItems {
         item.setItemMeta(meta);
         BloodLooks.protect(item);
         return item;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void lore(ItemMeta meta, BloodConfig.ItemDef def) {
+        if (def.lore().isEmpty()) {
+            return;
+        }
+        List<String> lore = new ArrayList<>();
+        for (String line : def.lore()) {
+            lore.add(MagicText.format(line));
+        }
+        meta.setLore(lore);
+    }
+
+    /** Gives an item handed out earlier the lines its kind has now. */
+    static void relore(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        lore(meta, BloodConfig.item(kind(item)));
+        item.setItemMeta(meta);
     }
 
     /** The blood item kind, or null for any other item. */

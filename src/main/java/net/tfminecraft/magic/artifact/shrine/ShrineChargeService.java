@@ -18,7 +18,7 @@ import net.tfminecraft.interactiblefurniture.InteractibleFurniture;
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.interactiblefurniture.furniture.PlacedSlot;
 import net.tfminecraft.magic.Cache;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.artifact.ArtifactIds;
 import net.tfminecraft.magic.artifact.aura.AuraVessel;
 import net.tfminecraft.magic.artifact.aura.AuraVessels;
@@ -73,7 +73,7 @@ public final class ShrineChargeService {
         if (artifact instanceof Charge charge && charge.isBlank()) {
             if (!charge.imprint(item, score)) {
                 if (player != null) {
-                    player.sendMessage(Messages.get("charge.imprint.no_elements"));
+                    Texts.info(player, "charge.imprint.no_elements");
                 }
                 return;
             }
@@ -81,14 +81,14 @@ public final class ShrineChargeService {
             slot.setCurrentItem(item);
             persistFurniture(furniture);
             if (player != null) {
-                player.sendMessage(Messages.get("charge.imprint.done"));
+                Texts.info(player, "charge.imprint.done");
             }
         }
         String primary = primaryId(item, artifact);
         hintSacrificePlace(player, furniture, primary, score);
         if (!hasChargeable(artifact, item, score)) {
             if (player != null && shrineCanOffer(artifact, item, score)) {
-                player.sendMessage(Messages.get("shrine.full"));
+                Texts.info(player, "shrine.full");
             }
             return;
         }
@@ -388,12 +388,12 @@ public final class ShrineChargeService {
         double ready = SacrificeRegistry.minSceneryAura(primaryId);
         double hintMin = SacrificeRegistry.getHintMinAura();
         if (aura + EPSILON >= ready) {
-            player.sendMessage(Messages.get("sacrifice.place.ready"));
+            Texts.info(player, "sacrifice.place.ready");
             ShrineChargeFx.sacrificeReady(furniture, primaryId);
             return;
         }
         if (aura > hintMin) {
-            player.sendMessage(Messages.get("sacrifice.place.weak"));
+            Texts.info(player, "sacrifice.place.weak");
         }
     }
 

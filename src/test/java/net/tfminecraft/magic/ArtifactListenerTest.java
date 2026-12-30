@@ -26,6 +26,7 @@ import org.bukkit.inventory.*;
 import org.junit.jupiter.api.*;
 import org.mockbukkit.mockbukkit.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class ArtifactListenerTest {
   ServerMock server;
 
@@ -320,7 +321,7 @@ class ArtifactListenerTest {
           new ArtifactFillChestService.Pending(ArtifactFillChestService.Mode.ALL, null, 0);
       service.when(() -> ArtifactFillChestService.get(player.getUniqueId())).thenReturn(expired);
       listener.onInteract(event);
-      assertEquals("fillchest.expired", player.nextMessage());
+      assertEquals("fillchest.expired", Said.next(player));
       service.verify(() -> ArtifactFillChestService.clear(player.getUniqueId()));
       var ready =
           new ArtifactFillChestService.Pending(
@@ -329,7 +330,7 @@ class ArtifactListenerTest {
       service.when(() -> ArtifactFillChestService.fill(block, ready)).thenReturn(27);
       listener.onInteract(event);
       verify(event).setCancelled(true);
-      assertEquals("fillchest.done", player.nextMessage());
+      assertEquals("fillchest.done", Said.next(player));
       service.verify(() -> ArtifactFillChestService.consume(player.getUniqueId()));
       listener.onQuit(new PlayerQuitEvent(player, "quit"));
       service.verify(() -> ArtifactFillChestService.clear(player.getUniqueId()), times(2));

@@ -28,7 +28,7 @@ import org.bukkit.util.Vector;
 
 import net.tfminecraft.interactiblefurniture.furniture.Furniture;
 import net.tfminecraft.magic.Magic;
-import net.tfminecraft.magic.Messages;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.blood.BloodAltars;
 import net.tfminecraft.magic.profile.MagicProfileService;
 import net.tfminecraft.magic.session.ResonanceSession;
@@ -124,7 +124,7 @@ public final class MeditationService implements Listener {
             }
             if (player == null || !stillValid(player, session)) {
                 if (player != null && !player.isInsideVehicle()) {
-                    player.sendMessage(Messages.get("meditation.stop"));
+                    Texts.info(player, "meditation.stop");
                 }
                 session.beginWindDown();
                 tickWindDown(id, player, session);
@@ -185,25 +185,25 @@ public final class MeditationService implements Listener {
             return;
         }
         if (circle.getTotalPower() <= 0) {
-            notifySit(player, Messages.get("meditation.no_artifacts"));
+            notifySit(player, "meditation.no_artifacts");
             return;
         }
         long nowMs = System.currentTimeMillis();
         String characterId = profileService != null ? profileService.characterId(player) : null;
         MeditationSitYield preview = circle.snapshotYield(nowMs, characterId);
         if (!preview.hasAnyCap() || !circle.canGainResonance(player, resonance, preview)) {
-            notifySit(player, Messages.get("meditation.nothing"));
+            notifySit(player, "meditation.nothing");
             return;
         }
         MeditationSitYield yield = circle.stampAndSnapshot(characterId, nowMs);
         sessions.put(player.getUniqueId(), new MeditationSession(player, circle, yield, resonance, identity));
     }
 
-    private void notifySit(Player player, String message) {
+    private void notifySit(Player player, String key) {
         if (!sitNotices.add(player.getUniqueId())) {
             return;
         }
-        player.sendMessage(message);
+        Texts.info(player, key);
     }
 
     private boolean stillValid(Player player, MeditationSession session) {
@@ -250,7 +250,7 @@ public final class MeditationService implements Listener {
         FocusService focus = RPCharacters.getFocusService();
         if (focus == null || !focus.trySpend(player, MeditationCache.mentalCostPerHit)) {
             if (session.claimTiredNotice()) {
-                player.sendMessage(Messages.get("meditation.tired"));
+                Texts.info(player, "meditation.tired");
             }
             return;
         }
@@ -267,7 +267,7 @@ public final class MeditationService implements Listener {
 
     private void complete(Player player, MeditationSession session) {
         session.playComplete(player);
-        player.sendMessage(Messages.get("meditation.complete"));
+        Texts.info(player, "meditation.complete");
         sitNotices.add(player.getUniqueId());
         session.beginWindDown();
     }

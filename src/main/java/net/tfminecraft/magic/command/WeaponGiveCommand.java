@@ -7,6 +7,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import net.tfminecraft.magic.Cache;
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.magic.charge.TierBands;
 import net.tfminecraft.magic.gear.*;
 import net.tfminecraft.magic.model.ElementVisibility;
@@ -22,64 +23,64 @@ public final class WeaponGiveCommand {
 
     static boolean execute(CommandSender sender, String[] args) {
         if (!allowed(sender)) {
-            sender.sendMessage("§cYou do not have permission to give mage weapons.");
+            Texts.error(sender, "weapon.no_permission");
             return true;
         }
         if (args.length < 7 || !"give".equalsIgnoreCase(args[1])) {
-            sender.sendMessage("§eUsage: /magic weapon give <player> <staff|wand|sword> <element> <aura> <part> [part...]");
+            Texts.usage(sender, "weapon.usage");
             return true;
         }
         Player target = Bukkit.getPlayerExact(args[2]);
         if (target == null) {
-            sender.sendMessage("§cPlayer must be online.");
+            Texts.error(sender, "weapon.not_online");
             return true;
         }
         GearType type = GearType.fromId(args[3]);
         ArchetypeDef archetype = ArchetypeRegistry.get(type);
         if (archetype == null) {
-            sender.sendMessage("§cUnknown weapon archetype.");
+            Texts.error(sender, "weapon.unknown_archetype");
             return true;
         }
         String element = args[4].toLowerCase(Locale.ROOT);
         if (ElementRegistry.getById(element) == null || !ElementVisibility.shownOnCharge(element)) {
-            sender.sendMessage("§cUnknown or disabled attunement element.");
+            Texts.error(sender, "weapon.unknown_element");
             return true;
         }
         double aura;
         try {
             aura = Double.parseDouble(args[5]);
         } catch (NumberFormatException ex) {
-            sender.sendMessage("§cAura must be a finite positive amount reaching an attunement band.");
+            Texts.error(sender, "weapon.invalid_aura");
             return true;
         }
         if (!Double.isFinite(aura) || aura <= 0 || TierBands.bandOf(element, aura) == 0) {
-            sender.sendMessage("§cAura must be a finite positive amount reaching an attunement band.");
+            Texts.error(sender, "weapon.invalid_aura");
             return true;
         }
         Map<String, PartDef> parts = new LinkedHashMap<>();
         for (int i = 6; i < args.length; i++) {
             PartDef part = PartRegistry.get(args[i]);
             if (part == null || part.isDisabled() || !part.supports(type)) {
-                sender.sendMessage("§cUnknown, disabled or incompatible part: " + args[i]);
+                Texts.error(sender, "weapon.unknown_part", "part", args[i]);
                 return true;
             }
             if (parts.putIfAbsent(part.getPartType(), part) != null) {
-                sender.sendMessage("§cOnly one part per category is allowed.");
+                Texts.error(sender, "weapon.one_per_category");
                 return true;
             }
         }
         List<String> required = PartSlots.open(archetype, parts.get(PartSlots.CORE));
         if (!parts.keySet().equals(new HashSet<>(required))) {
-            sender.sendMessage("§cSupply exactly these part categories: " + String.join(", ", required));
+            Texts.error(sender, "weapon.categories", "categories", String.join(", ", required));
             return true;
         }
         if (Arrays.stream(target.getInventory().getStorageContents()).noneMatch(slot -> slot == null || slot.getType().isAir())) {
-            sender.sendMessage("§cRecipient needs an empty inventory slot.");
+            Texts.error(sender, "weapon.inventory_full");
             return true;
         }
         ItemStack item = GearItemBuilder.prepare(type, parts.values());
         if (item == null || item.getType().isAir() || item.getType() == Material.BARRIER) {
-            sender.sendMessage("§cWeapon could not be built; check its template and parts.");
+            Texts.error(sender, "weapon.build_failed");
             return true;
         }
         GearProvenance.stampInputs(item, Map.of());
@@ -88,7 +89,7 @@ public final class WeaponGiveCommand {
         requirement.persist(item);
         item = GearItemBuilder.rewriteSockets(item, requirement.highestBand());
         target.getInventory().addItem(item);
-        sender.sendMessage("§aGave completed " + type.getDisplayName() + " to " + target.getName() + ".");
+        Texts.staff(sender, "weapon.gave", "type", type.getDisplayName(), "player", target.getName());
         return true;
     }
 

@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.junit.jupiter.api.*;
 
+@org.junit.jupiter.api.extension.ExtendWith(Said.class)
 class AdminValuesTest {
   CommandTest f = new CommandTest();
   ResonanceSession session;
@@ -43,7 +44,7 @@ class AdminValuesTest {
     f.cleanup();
   }
 
-  void run(String... args) { f.run(f.player, args); while (f.player.nextMessage() != null) {} }
+  void run(String... args) { f.run(f.player, args); while (Said.next(f.player) != null) {} }
   ItemStack held() { return f.player.getInventory().getItemInMainHand(); }
   void hold(ItemStack item) { f.player.getInventory().setItemInMainHand(item); }
   ItemStack gear() {
@@ -207,7 +208,7 @@ class AdminValuesTest {
 
   @Test void heldItemValidationDoesNotModifyWrongItemsStacksOrMalformedRequests() {
     var console = mock(CommandSender.class); when(console.hasPermission(anyString())).thenReturn(true);
-    f.run(console, "gear", "inspect"); verify(console).sendMessage("values.players_only");
+    f.run(console, "gear", "inspect"); assertEquals("values.players_only", Said.next(console));
     for (String[] args : List.of(new String[]{"gear"}, new String[]{"gear", "bogus"},
         new String[]{"gear", "inspect", "extra"}, new String[]{"gear", "rift"},
         new String[]{"artifact", "fill", "bogus", "fire"}, new String[]{"artifact", "muffle", "set"}))

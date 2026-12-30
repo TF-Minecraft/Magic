@@ -9,7 +9,10 @@ import java.util.TreeSet;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
+import net.tfminecraft.magic.Texts;
 import net.tfminecraft.tlibs.TLibs;
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public final class CostFormatter {
@@ -21,12 +24,12 @@ public final class CostFormatter {
             return;
         }
         lore.add("");
-        lore.add(StringFormatter.formatHex("#76de91§lInput:"));
-        lore.addAll(getCostsFormatted(costs));
+        lore.add(Texts.line("menu.materials"));
+        lines(costs).forEach(line -> lore.add(line.legacy()));
     }
 
-    public static List<String> getCostsFormatted(Map<String, Integer> map) {
-        List<String> result = new ArrayList<>();
+    public static List<Message> lines(Map<String, Integer> map) {
+        List<Message> result = new ArrayList<>();
         if (map == null || map.isEmpty()) {
             return result;
         }
@@ -37,7 +40,8 @@ public final class CostFormatter {
             if (path == null || amount == null) {
                 continue;
             }
-            result.add("§7- §f" + displayName(path) + " §e" + amount);
+            result.add(Texts.get(MessageType.INFO, "menu.material",
+                    "item", Texts.coloured(displayName(path)), "amount", amount));
         }
         return result;
     }

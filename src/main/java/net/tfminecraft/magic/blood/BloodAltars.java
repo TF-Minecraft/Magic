@@ -66,6 +66,12 @@ public final class BloodAltars {
         return out;
     }
 
+    /** The altars whose chamber can reach into this chunk: those in it or in one next to it. */
+    static List<BloodAltar> near(String world, int chunkX, int chunkZ) {
+        return BY_ID.values().stream().filter(altar -> altar.getWorld().equals(world)
+                && Math.abs((altar.getX() >> 4) - chunkX) <= 1 && Math.abs((altar.getZ() >> 4) - chunkZ) <= 1).toList();
+    }
+
     public static List<BloodAltar> all() {
         return new ArrayList<>(BY_ID.values());
     }

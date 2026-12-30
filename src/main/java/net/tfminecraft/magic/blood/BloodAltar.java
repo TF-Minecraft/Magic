@@ -8,6 +8,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 
 /** A placed altar. Saved in data/bloodmagic/altars.json. */
 public final class BloodAltar {
@@ -26,6 +27,12 @@ public final class BloodAltar {
     private String displayId;
     private long placedAt;
     private long lastSpreadAt;
+    /** The side its chamber's way in is on; null on altars from before chambers had a gate. */
+    private String gate;
+    /** The look of its chamber (placement.room.styles); null on altars from before there was a choice. */
+    private String style;
+    /** When its keeper last gave the chamber another look; 0 for never. */
+    private long styledAt;
     /** Blocks the altar changed, oldest first, so purification can put them back. */
     private List<CorruptedBlock> corrupted = new ArrayList<>();
     /** Furniture ids of the pedestals the altar set out around itself. */
@@ -96,6 +103,11 @@ public final class BloodAltar {
         return yaw;
     }
 
+    /** Turns the altar square to its chamber, its front to this side. */
+    void face(BlockFace side) {
+        yaw = (AltarRoom.SIDES.indexOf(side) - 2) * 90f;
+    }
+
     public int getLevel() {
         return level;
     }
@@ -129,6 +141,36 @@ public final class BloodAltar {
 
     public void setLastSpreadAt(long lastSpreadAt) {
         this.lastSpreadAt = lastSpreadAt;
+    }
+
+    /** The side the chamber's gate is on, or null when it has none recorded. */
+    public BlockFace getGate() {
+        for (BlockFace side : AltarRoom.SIDES) {
+            if (side.name().equals(gate)) {
+                return side;
+            }
+        }
+        return null;
+    }
+
+    public void setGate(BlockFace gate) {
+        this.gate = gate != null ? gate.name() : null;
+    }
+
+    String getStyle() {
+        return style;
+    }
+
+    void setStyle(String style) {
+        this.style = style;
+    }
+
+    long getStyledAt() {
+        return styledAt;
+    }
+
+    void setStyledAt(long styledAt) {
+        this.styledAt = styledAt;
     }
 
     public List<CorruptedBlock> getCorrupted() {

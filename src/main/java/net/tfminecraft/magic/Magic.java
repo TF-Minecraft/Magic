@@ -275,6 +275,7 @@ public class Magic extends JavaPlugin {
     private boolean loadConfigs() {
         boolean ok = true;
         ok &= configLoader.loadSafe(new File(getDataFolder(), "config.yml"));
+        Texts.load(this);
         Messages.load(new File(getDataFolder(), "messages.yml"));
         ok &= guiLoader.loadSafe(new File(getDataFolder(), "gui.yml"));
         ok &= elementsLoader.loadFolder(new File(getDataFolder(), "elements"));
@@ -323,7 +324,6 @@ public class Magic extends JavaPlugin {
     private void createConfigs() {
         String[] defaultFiles = {
             "config.yml",
-            "messages.yml",
             "gui.yml",
             "skills.yml",
             "charges.yml",

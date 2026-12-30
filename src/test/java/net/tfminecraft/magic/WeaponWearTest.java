@@ -133,7 +133,7 @@ class WeaponWearTest {
   @Test
   void wornWandShotIsRefusedWithATitleAndEverythingElsePasses() {
     var listener = new WeaponWearListener();
-    PlayerMock player = server.addPlayer();
+    PlayerMock player = org.mockito.Mockito.spy(server.addPlayer());
     var weapon = mock(Weapon.class);
     var event = mock(UntargetedWeaponUseEvent.class);
     when(event.getWeapon()).thenReturn(weapon);
@@ -149,6 +149,6 @@ class WeaponWearTest {
     when(weapon.getItem()).thenReturn(wornGear);
     listener.onWeaponShot(event);
     verify(event).setCancelled(true);
-    assertNotNull(player.nextTitle());
+      org.mockito.Mockito.verify(player, org.mockito.Mockito.times(1)).showTitle(org.mockito.ArgumentMatchers.any(net.kyori.adventure.title.Title.class));
   }
 }

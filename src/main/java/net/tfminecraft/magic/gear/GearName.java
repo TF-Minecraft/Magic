@@ -8,7 +8,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import io.lumine.mythic.lib.api.item.NBTItem;
 import net.Indyuce.mmoitems.ItemStats;
+import net.Indyuce.mmoitems.api.item.mmoitem.LiveMMOItem;
 import net.Indyuce.mmoitems.api.item.mmoitem.MMOItem;
 import net.Indyuce.mmoitems.stat.type.NameData;
 import net.Indyuce.mmoitems.stat.type.StatHistory;
@@ -85,6 +87,36 @@ public final class GearName {
         if (history != null && history.getOriginalData() instanceof NameData original) {
             original.setString(name);
             mmo.setStatHistory(ItemStats.NAME, history);
+        }
+    }
+
+    /** The rebuilt weapon with the old one's name when a player gave it one, such as with a Namestone. */
+    static ItemStack keepRenamed(ItemStack old, ItemStack rebuilt) {
+        if (isRenamed(old)) {
+            ItemMeta meta = rebuilt.getItemMeta();
+            meta.displayName(old.getItemMeta().displayName());
+            rebuilt.setItemMeta(meta);
+        }
+        return rebuilt;
+    }
+
+    /** Whether the weapon shows another name than its MMOItems data gives it, or that is unknown. */
+    @SuppressWarnings("deprecation")
+    private static boolean isRenamed(ItemStack stack) {
+        ItemMeta meta = stack.getItemMeta();
+        if (!meta.hasDisplayName()) {
+            return false;
+        }
+        String shown = meta.getDisplayName();
+        ItemStack unnamed = stack.clone();
+        meta.displayName(null);
+        unnamed.setItemMeta(meta);
+        try {
+            ItemStack built = new LiveMMOItem(NBTItem.get(unnamed)).newBuilder().buildSilently();
+            return !shown.equals(built.getItemMeta().getDisplayName());
+        } catch (RuntimeException ex) {
+            // The weapon itself is built by now, and its charge may be paid: never stop over the name.
+            return true;
         }
     }
 

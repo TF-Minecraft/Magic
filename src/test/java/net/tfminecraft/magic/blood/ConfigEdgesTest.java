@@ -5,7 +5,6 @@ import static org.mockito.Mockito.*;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Random;
 
 import org.bukkit.Material;
 import org.bukkit.SoundCategory;
@@ -92,12 +91,44 @@ class ConfigEdgesTest {
   }
 
   @Test
-  void roomTemplatePartsKeepOnlySolidBlocks() throws Exception {
-    RoomTemplate.load(yaml("floor: [diamond, torch, nothing_at_all, stone]"), fx.logger);
-    assertTrue(RoomTemplate.hasFloor());
+  void chamberPartsKeepOnlySolidBlocksAndTheShippedOnesMatchTheBuiltIn() throws Exception {
+    RoomTemplate.load(yaml("floor: [diamond, torch, nothing_at_all, stone]"), null, fx.logger);
     for (int i = 0; i < 8; i++) {
-      assertEquals(Material.STONE, RoomTemplate.floor(new Random(i)));
+      assertEquals(Material.STONE, RoomTemplate.block(RoomTemplate.style(null),
+          ChamberShape.Part.FLOOR, org.bukkit.block.BlockFace.NORTH, org.bukkit.block.data.type.Stairs.Shape.STRAIGHT, i).getMaterial());
     }
+    var shipped = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+        new java.io.File("src/main/resources/wildmagic/bloodmagic/settings.yml"));
+    for (ChamberShape.Part part : ChamberShape.Part.values()) {
+      if (part.key != null) {
+        assertEquals(part.blocks.stream().map(Enum::name).toList(),
+            shipped.getStringList("placement.room.design." + part.key), part.name());
+      }
+    }
+    java.util.logging.Logger quiet = org.mockito.Mockito.mock(java.util.logging.Logger.class);
+    RoomTemplate.load(shipped.getConfigurationSection("placement.room.design"),
+        shipped.getConfigurationSection("placement.room.styles"), quiet);
+    org.mockito.Mockito.verifyNoInteractions(quiet);
+    assertEquals(List.of("deep", "chapel", "red", "cellar", "temple"), RoomTemplate.keys());
+    RoomTemplate.Style cellar = RoomTemplate.find("cellar");
+    assertEquals("the Slaughter Cellar", cellar.name());
+    assertEquals(List.of(Material.BRICKS), cellar.of(ChamberShape.Part.WALL));
+    assertEquals(List.of(Material.RED_CANDLE), cellar.of(ChamberShape.Part.CANDLE));
+    org.junit.jupiter.api.Assertions.assertTrue(RoomTemplate.lays(Material.DARK_OAK_LOG));
+    org.junit.jupiter.api.Assertions.assertFalse(RoomTemplate.lays(Material.RED_CANDLE));
+
+    assertEquals("deep", RoomTemplate.style("gone").key());
+    assertEquals("deep", RoomTemplate.next(null).key());
+    assertEquals("deep", RoomTemplate.next(RoomTemplate.find("temple")).key());
+
+    // A style is a section; its parts fall back to the design's.
+    RoomTemplate.load(yaml("walls: [stone]"), yaml("broken: 3\nbare:\n  floor: [bricks]\n  candle: [red_candle]\n  walls: [torch]"), quiet);
+    org.mockito.Mockito.verify(quiet).warning(org.mockito.ArgumentMatchers.contains("broken is not a section"));
+    assertEquals(List.of("bare"), RoomTemplate.keys());
+    assertEquals("bare", RoomTemplate.style(null).name());
+    assertEquals(List.of(Material.STONE), RoomTemplate.style(null).of(ChamberShape.Part.WALL));
+    RoomTemplate.load(null, null, quiet);
+    assertEquals(List.of("plain"), RoomTemplate.keys());
     RoomTemplate.reset();
   }
 }
