@@ -37,7 +37,7 @@ public final class CastDriftListener implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        if (player == null || held.test(player)) {
+        if (player == null) {
             return;
         }
         double mana = manaSpent(event.getMetadata(), cast);
@@ -48,6 +48,13 @@ public final class CastDriftListener implements Listener {
         if (session == null) {
             return;
         }
+        if (!held.test(player)) {
+            drift(player, session, mana);
+        }
+        Magic.plugin.syncSpellModifiers(player, session);
+    }
+
+    private static void drift(Player player, ResonanceSession session, double mana) {
         double drift = MagicNumbers.round(mana / Cache.castDriftManaDivisor, 2);
         if (drift < Cache.castDriftMin) {
             drift = Cache.castDriftMin;
@@ -58,7 +65,6 @@ public final class CastDriftListener implements Listener {
         if (Magic.plugin.getProfileService() != null) {
             Magic.plugin.getProfileService().savePlayer(player);
         }
-        Magic.plugin.syncSpellModifiers(player, session);
     }
 
     private static boolean isSurge(String castModeId) {
