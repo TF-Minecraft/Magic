@@ -121,7 +121,11 @@ class SpellDomainTest {
     var session = sessions.getOrCreate(player);
     listener.onSkillCast(event);
     assertEquals(.04, session.getEquilibrium());
-    verify(Magic.plugin).syncSpellModifiers(player, session);
+    net.tfminecraft.magic.api.DungeonWeapons.holdEquilibrium(p -> p == player);
+    listener.onSkillCast(event);
+    assertEquals(.04, session.getEquilibrium(), "held in a dungeon run");
+    net.tfminecraft.magic.api.DungeonWeapons.holdEquilibrium(null);
+    verify(Magic.plugin, times(2)).syncSpellModifiers(player, session); // (the bonus follows the weapon in hand)
     var metadata = mock(SkillMetadata.class);
     when(event.getMetadata()).thenReturn(metadata);
     when(metadata.getParameter("mana")).thenReturn(100.);

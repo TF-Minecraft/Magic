@@ -1,5 +1,7 @@
 package net.tfminecraft.magic.listener;
 
+import java.util.function.Predicate;
+
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -16,6 +18,14 @@ import net.tfminecraft.magic.session.ResonanceSession;
 import net.tfminecraft.magic.util.MagicNumbers;
 
 public final class CastDriftListener implements Listener {
+
+    /** Players whose casts leave their Equilibrium alone (in a dungeon run, say). */
+    private static Predicate<Player> held = p -> false;
+
+    /** Where casting doesn't move Equilibrium; null: everywhere it does. */
+    public static void hold(Predicate<Player> where) {
+        held = where == null ? p -> false : where;
+    }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSkillCast(SkillCastEvent event) {
@@ -38,6 +48,13 @@ public final class CastDriftListener implements Listener {
         if (session == null) {
             return;
         }
+        if (!held.test(player)) {
+            drift(player, session, mana);
+        }
+        Magic.plugin.syncSpellModifiers(player, session);
+    }
+
+    private static void drift(Player player, ResonanceSession session, double mana) {
         double drift = MagicNumbers.round(mana / Cache.castDriftManaDivisor, 2);
         if (drift < Cache.castDriftMin) {
             drift = Cache.castDriftMin;
@@ -48,7 +65,6 @@ public final class CastDriftListener implements Listener {
         if (Magic.plugin.getProfileService() != null) {
             Magic.plugin.getProfileService().savePlayer(player);
         }
-        Magic.plugin.syncSpellModifiers(player, session);
     }
 
     private static boolean isSurge(String castModeId) {
