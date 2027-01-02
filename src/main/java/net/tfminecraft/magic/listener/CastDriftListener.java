@@ -19,12 +19,17 @@ import net.tfminecraft.magic.util.MagicNumbers;
 
 public final class CastDriftListener implements Listener {
 
-    /** Players whose casts leave their Equilibrium alone (in a dungeon run, say). */
-    private static Predicate<Player> held = p -> false;
+    /** Players whose casts leave Equilibrium and weapon wear alone (in a dungeon run, say). */
+    private static volatile Predicate<Player> held = p -> false;
 
-    /** Where casting doesn't move Equilibrium; null: everywhere it does. */
+    /** Where casting doesn't move Equilibrium or wear weapons; null: everywhere it does. */
     public static void hold(Predicate<Player> where) {
         held = where == null ? p -> false : where;
+    }
+
+    /** Whether casts for this player leave Equilibrium and weapon wear alone. */
+    public static boolean isHeld(Player player) {
+        return player != null && held.test(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

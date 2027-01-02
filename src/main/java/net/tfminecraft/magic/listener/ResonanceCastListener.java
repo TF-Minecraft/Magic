@@ -120,7 +120,9 @@ public final class ResonanceCastListener implements Listener {
     }
 
     private static void wearWeapon(Player player, HeldSlot slot, ItemStack weapon) {
-        if (Cache.castWear <= 0 || player.getGameMode() == GameMode.CREATIVE) {
+        if (Cache.castWear <= 0
+                || player.getGameMode() == GameMode.CREATIVE
+                || CastDriftListener.isHeld(player)) {
             return;
         }
         WeaponWear.wear(weapon, Cache.castWear);
