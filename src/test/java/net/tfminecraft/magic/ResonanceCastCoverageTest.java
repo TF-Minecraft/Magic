@@ -7,9 +7,11 @@ import io.lumine.mythic.lib.api.event.skill.PlayerCastSkillEvent;
 import io.lumine.mythic.lib.skill.*;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import net.tfminecraft.magic.api.DungeonWeapons;
 import net.tfminecraft.magic.charge.TierBands;
 import net.tfminecraft.magic.gear.*;
 import net.tfminecraft.magic.integration.SkillIdResolver;
+import net.tfminecraft.magic.listener.CastDriftListener;
 import net.tfminecraft.magic.listener.ResonanceCastListener;
 import net.tfminecraft.magic.registry.*;
 import net.tfminecraft.magic.session.*;
@@ -46,6 +48,7 @@ class ResonanceCastCoverageTest {
     SkillElementRegistry.clear();
     TierBands.clear();
     ResonanceCastListener.clearAll();
+    DungeonWeapons.holdEquilibrium(null);
     MockBukkit.unmock();
   }
 
@@ -180,6 +183,62 @@ class ResonanceCastCoverageTest {
       assertEquals(7, damage(weapon));
     } finally {
       Cache.castWear = Cache.DEFAULT_CAST_WEAR;
+    }
+  }
+
+  @Test
+  void heldPlayersDoNotWearWeaponOnCastWhileOutsidePlayersDo() {
+    var event = mock(PlayerCastSkillEvent.class);
+    var skill = mock(Skill.class);
+    var heldPlayer = server.addPlayer();
+    var outsidePlayer = server.addPlayer();
+    var heldWeapon = new ItemStack(Material.IRON_SWORD);
+    var outsideWeapon = new ItemStack(Material.IRON_SWORD);
+    SkillElementRegistry.register("fireball", "fire", 1);
+    ElementRegistry.register(DomainTest.element("fire"));
+    TierBands.register(null, 1, 1);
+    for (var weapon : List.of(heldWeapon, outsideWeapon)) {
+      var req = WeaponRequirement.fromItem(weapon);
+      req.mergeAmounts(Map.of("fire", 20.));
+      req.persist(weapon);
+    }
+    var session = mock(ResonanceSession.class);
+    when(session.getResonance("fire")).thenReturn(20.);
+    when(plugin.getResonanceGuiManager().getSessionManager().get(any())).thenReturn(session);
+    when(event.getCast()).thenReturn(skill);
+    DungeonWeapons.holdEquilibrium(heldPlayer::equals);
+    assertTrue(CastDriftListener.isHeld(heldPlayer));
+    assertFalse(CastDriftListener.isHeld(outsidePlayer));
+    assertFalse(CastDriftListener.isHeld(null));
+    try (var ids = mockStatic(SkillIdResolver.class);
+        var hand = mockStatic(GearHand.class)) {
+      ids.when(() -> SkillIdResolver.isActiveCast(skill)).thenReturn(true);
+      ids.when(() -> SkillIdResolver.resolveSkillId(skill)).thenReturn("fireball");
+      hand.when(() -> GearHand.heldSlot(heldPlayer)).thenReturn(GearHand.HeldSlot.MAIN_HAND);
+      hand.when(() -> GearHand.held(heldPlayer)).thenReturn(heldWeapon);
+      hand.when(() -> GearHand.heldSlot(outsidePlayer)).thenReturn(GearHand.HeldSlot.MAIN_HAND);
+      hand.when(() -> GearHand.held(outsidePlayer)).thenReturn(outsideWeapon);
+
+      when(event.getPlayer()).thenReturn(heldPlayer);
+      listener.onPlayerCastSkill(event);
+      verify(event, never()).setCancelled(true);
+      assertEquals(0, damage(heldWeapon));
+      hand.verify(() -> GearHand.setHeld(eq(heldPlayer), any(), any()), never());
+
+      when(event.getPlayer()).thenReturn(outsidePlayer);
+      listener.onPlayerCastSkill(event);
+      verify(event, never()).setCancelled(true);
+      assertEquals(1, damage(outsideWeapon));
+      hand.verify(() -> GearHand.setHeld(outsidePlayer, GearHand.HeldSlot.MAIN_HAND, outsideWeapon));
+
+      DungeonWeapons.holdEquilibrium(null);
+      assertFalse(CastDriftListener.isHeld(heldPlayer));
+      when(event.getPlayer()).thenReturn(heldPlayer);
+      listener.onPlayerCastSkill(event);
+      assertEquals(1, damage(heldWeapon));
+      hand.verify(() -> GearHand.setHeld(heldPlayer, GearHand.HeldSlot.MAIN_HAND, heldWeapon));
+    } finally {
+      DungeonWeapons.holdEquilibrium(null);
     }
   }
 
